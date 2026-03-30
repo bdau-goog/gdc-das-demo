@@ -1,0 +1,10 @@
+# Copy this file to terraform.tfvars and fill in your values
+project_id  = "my-new-project-123"
+region      = "us-central1"
+rag_region  = "us-west1"
+
+# Optional: override default DNS hostnames for the demo UIs.
+# Both hostnames must resolve to ui_ingress_ip (terraform output -raw ui_ingress_ip).
+# Defaults are fine for bdau.io deployments. Override for customer environments.
+# das_web_ui_hostname      = "das-ops.bdau.io"
+# das_web_trigger_hostname = "das-ui.bdau.io"

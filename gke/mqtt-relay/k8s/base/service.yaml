@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: mqtt-relay
+  labels:
+    app: mqtt-relay
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  loadBalancerIP: 34.67.31.139
+  loadBalancerSourceRanges:
+  - 0.0.0.0/0 # Firewall open because traffic is secured by TLS and Tokens
+  selector:
+    app: mqtt-relay
+  ports:
+  - port: 1883
+    targetPort: 1883
+    name: mqtt-tcp
+  - port: 8080
+    targetPort: 8080
+    name: mqtt-iot
+  - port: 443
+    targetPort: 443
+    name: mqtt-wss

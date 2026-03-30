@@ -1,0 +1,21 @@
+# Gemini Assessor - Python Dependencies
+# Fixed: Updated google-cloud-aiplatform to version that includes GenerativeModel
+
+# Google Cloud Core
+google-cloud-aiplatform>=1.38.0
+google-cloud-bigquery>=3.11.0
+google-cloud-pubsub>=2.18.0
+google-auth>=2.22.0
+
+# Python Utilities
+pyyaml>=6.0
+python-dateutil>=2.8.2
+psycopg2-binary>=2.9.9
+
+# Async & Web
+fastapi>=0.100.0
+uvicorn>=0.23.0
+
+# gRPC & Networking
+grpcio>=1.59.0
+requests>=2.31.0

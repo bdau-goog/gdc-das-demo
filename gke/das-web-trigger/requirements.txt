@@ -1,0 +1,4 @@
+Flask==3.0.3
+psycopg2-binary==2.9.10
+paho-mqtt==2.1.0
+gunicorn==22.0.0

@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: edge-uplink
+  namespace: gdc-das-dev
+  labels:
+    app: edge-uplink
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: edge-uplink
+  template:
+    metadata:
+      labels:
+        app: edge-uplink
+    spec:
+      serviceAccountName: das-puller-sa
+      volumes:
+      - name: cloudsql-key-volume
+        secret:
+          secretName: das-store-key
+      containers:
+      - name: edge-uplink
+        image: us-central1-docker.pkg.dev/ceraweek-03363036-project-3/gdc-das/edge-uplink:v14
+        imagePullPolicy: Always
+        env:
+        - name: RABBITMQ_HOST
+          value: "rabbitmq"
+        - name: RABBITMQ_USER
+          value: "das-processor"
+        - name: RABBITMQ_PASS
+          valueFrom:
+            secretKeyRef:
+              name: rabbitmq-credentials
+              key: password
+        - name: POSTGRES_HOST
+          value: "127.0.0.1"
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: postgres-credentials
+              key: username
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: postgres-credentials
+              key: password
+        - name: POSTGRES_DB
+          value: "das_hot_store_v13"
+        - name: GOOGLE_APPLICATION_CREDENTIALS
+          value: "/etc/gcp/key.json"
+        volumeMounts:
+          - name: cloudsql-key-volume
+            mountPath: /etc/gcp
+            readOnly: true
+      # Cloud SQL Auth Proxy Sidecar
+      # NOTE: --private-ip is intentionally ABSENT here. GDC has no VPN/Interconnect
+      # to GCP, so the proxy must reach Cloud SQL via its public IP endpoint.
+      # Cloud SQL has ipv4_enabled=true to expose a public IP for this path.
+      # Security is maintained: all access still requires IAM auth via the SA key.
+      # GKE services keep --private-ip (they are in the same VPC as Cloud SQL).
+      - name: cloud-sql-proxy
+        image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.14.2
+        args:
+          - "--structured-logs"
+          - "--port=5432"
+          - "ceraweek-03363036-project-3:us-central1:das-hot-events-db"
+          - "--credentials-file=/etc/cloudsql/key.json"
+        securityContext:
+          runAsNonRoot: true
+        volumeMounts:
+          - name: cloudsql-key-volume
+            mountPath: /etc/cloudsql
+            readOnly: true
+        resources:
+          requests:
+            memory: "500Mi"
+            cpu: "1"

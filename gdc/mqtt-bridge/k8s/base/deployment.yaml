@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mqtt-bridge
+  labels:
+    app: mqtt-bridge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mqtt-bridge
+  template:
+    metadata:
+      labels:
+        app: mqtt-bridge
+    spec:
+      containers:
+      - name: bridge
+        image: us-central1-docker.pkg.dev/ceraweek-03363036-project-3/gdc-das/mqtt-bridge
+        imagePullPolicy: Always
+        env:
+        - name: CLOUD_BROKER_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: das-infra-config
+              key: mqtt-relay-host
+        - name: CLOUD_BROKER_PORT
+          value: "443"
+        - name: CLOUD_USE_SSL
+          value: "true"
+        - name: CLOUD_CA_CERT
+          value: "/etc/ssl/mqtt/ca.crt"
+        - name: RELAY_USER
+          valueFrom:
+            secretKeyRef:
+              name: mqtt-relay-creds
+              key: username
+        - name: RELAY_PASS
+          valueFrom:
+            secretKeyRef:
+              name: mqtt-relay-creds
+              key: password
+        - name: LOCAL_BROKER_HOST
+          value: "mqtt-gateway"
+        - name: LOCAL_BROKER_PORT
+          value: "1883"
+        - name: LOCAL_USER
+          valueFrom:
+            secretKeyRef:
+              name: rabbitmq-credentials
+              key: username
+        - name: LOCAL_PASS
+          valueFrom:
+            secretKeyRef:
+              name: rabbitmq-credentials
+              key: password
+        - name: EXPECTED_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: das-security-token
+              key: token
+        volumeMounts:
+        - name: mqtt-relay-ca
+          mountPath: /etc/ssl/mqtt
+          readOnly: true
+      volumes:
+      - name: mqtt-relay-ca
+        secret:
+          secretName: mqtt-relay-ca

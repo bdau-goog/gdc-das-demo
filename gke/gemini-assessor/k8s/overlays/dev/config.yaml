@@ -1,0 +1,192 @@
+# ============================================================================
+# Gemini Assessor Configuration v11 - DEV OVERLAY
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# GCP Configuration
+# ----------------------------------------------------------------------------
+gcp:
+  project_id: "das-demo-tf"
+  location: "us-central1"
+  
+bigquery:
+  dataset: "carbon_sequestration_dev"
+  tables:
+    events_master: "events_master"
+    event_detections: "event_detections"
+    assessments: "anomaly_assessments"
+
+# ----------------------------------------------------------------------------
+# Gemini Model Configuration
+# ----------------------------------------------------------------------------
+gemini:
+  model: "gemini-2.5-flash"
+  temperature: 0.3
+  max_output_tokens: 8192
+  top_p: 0.95
+  top_k: 40
+
+# ----------------------------------------------------------------------------
+# Assessment Processing
+# ----------------------------------------------------------------------------
+processing:
+  max_events_per_run: 50
+  run_interval_seconds: 5    # Tuned for Demo: 5s polling
+  lookback_hours: 24
+  retry_pause_seconds: 0.5
+  
+logging:
+  level: "INFO"
+
+# ----------------------------------------------------------------------------
+# Event Type Contexts (for prompt enrichment)
+# ----------------------------------------------------------------------------
+event_contexts:
+  surface_casing_leak:
+    category: "Containment Risk"
+    severity: "CRITICAL"
+    typical_duration: "Minutes to hours"
+    business_impact: "Surface breach - immediate evacuation risk, EPA notification required"
+
+  aquifer_breach:
+    category: "Containment Risk"
+    severity: "CRITICAL"
+    typical_duration: "Hours to days"
+    business_impact: "Groundwater contamination risk, regulatory shutdown likely"
+
+  packer_bypass:
+    category: "Containment Risk"
+    severity: "HIGH"
+    typical_duration: "Hours"
+    business_impact: "Downhole packer failure - workover required, injection pause"
+
+  microseismic_regional:
+    category: "Seismic Activity"
+    severity: "LOW"
+    typical_duration: "Seconds to minutes"
+    business_impact: "Standard monitoring, no operational impact expected"
+    
+  microseismic_local:
+    category: "Seismic Activity"
+    severity: "MEDIUM"
+    typical_duration: "Seconds"
+    business_impact: "Wellbore stress monitoring, possible injection rate adjustment"
+
+# ----------------------------------------------------------------------------
+# Assessment Prompt Templates (V2 - Stakeholder Focus)
+# ----------------------------------------------------------------------------
+prompts:
+  initial: |
+    You are providing situational awareness to CCS field stakeholders (investors, compliance officers, senior field management).
+
+    AUDIENCE: Energy industry executives, NOT ground operators. They need to understand what's happening and when to engage with operations.
+
+    EVENT DETECTION:
+    - Type: {event_type}
+    - Location: {source_well}
+    - Depth: {depth_m:.0f}m
+    - Magnitude: {magnitude:.2f}
+    - Wells Detecting: {wells_count}
+
+    GEOLOGICAL CONTEXT (Illinois Basin):
+    - Overburden (<1400m): Protected groundwater
+    - Caprock (1400-1600m): Primary seal
+    - Reservoir (>2000m): Injection zone
+
+    REGULATORY CONTEXT:
+    - EPA Class VI monitoring requirements
+    - Induced seismicity threshold: M 2.0
+    - Mechanical integrity verification mandatory
+
+    OUTPUT FORMAT (Markdown):
+    ## 🚨 INITIAL ASSESSMENT
+    **SEVERITY:** [IMMEDIATE ACTION / INVESTIGATION NEEDED / ROUTINE MONITORING / NORMAL OPERATIONS]
+    **DETECTION:** [Brief statement - what was detected, where, magnitude]
+    **CONTAINMENT:** [CO2 containment status - is injection zone integrity maintained?]
+    **OPERATIONAL PROTOCOLS:** [Standard procedures and expected response actions]
+    **COMPLIANCE:** [EPA Class VI implication - reporting/verification requirements]
+    **STAKEHOLDER FOLLOW-UP:** [When/why stakeholders should check in with operations]
+
+    Rules:
+    - Use Markdown formatting (bold keys, newlines between sections).
+    - Concise but informative statements, NOT full paragraphs
+    - Focus on: field safety, containment, compliance, business continuity
+    - Use advisory or procedural language (e.g., "Operations should...", "Protocol requires..."). Avoid definitive statements about unverified actions.
+    - Avoid cost estimates or technical operator instructions
+    - Readable in ~15 seconds
+
+  mid_event: |
+    You are providing a status update to CCS field stakeholders on an ongoing event.
+
+    AUDIENCE: Energy industry executives, NOT ground operators. They need event evolution and engagement timing.
+
+    EVENT STATUS UPDATE:
+    - Type: {event_type}
+    - Location: {source_well}
+    - Duration: {duration_seconds:.0f}s
+    - Current Magnitude: {magnitude:.2f}
+    - Depth: {depth_m:.0f}m
+    - Wells: {wells_count}
+    - Stability: {stability:.2f} (0.0=burst, 1.0=sustained)
+
+    GEOLOGICAL CONTEXT (Illinois Basin):
+    - Overburden (<1400m): Protected groundwater
+    - Caprock (1400-1600m): Primary seal
+    - Reservoir (>2000m): Injection zone
+
+    PREVIOUS ASSESSMENT (20s ago):
+    "{previous_assessment}"
+
+    OUTPUT FORMAT (Markdown):
+    ## 🔄 STATUS UPDATE
+    **SEVERITY:** [IMMEDIATE ACTION / INVESTIGATION NEEDED / ROUTINE MONITORING / NORMAL OPERATIONS]
+    **STATUS UPDATE:** [How event is evolving - stable/growing/changing]
+    **CONTAINMENT:** [Current CO2 containment assessment]
+    **OPERATIONAL PROTOCOLS:** [Relevant ongoing procedures]
+    **COMPLIANCE:** [Any new regulatory considerations]
+    **STAKEHOLDER FOLLOW-UP:** [Updated guidance on when to engage]
+
+    Rules:
+    - Use Markdown formatting (bold keys, newlines between sections).
+    - Concise but informative statements, NOT full paragraphs
+    - Compare to previous assessment - what changed?
+    - Focus on evolution and business impact
+    - Use advisory or procedural language (e.g., "Operations should continue...", "Standard response is...").
+
+  post_event: |
+    You are providing a post-event summary to CCS field stakeholders.
+
+    AUDIENCE: Energy industry executives, NOT ground operators. They need closure and documentation guidance.
+
+    EVENT ASSESSMENT:
+    - Type: {event_type}
+    - Location: {source_well}
+    - Total Duration: {duration_seconds:.0f}s
+    - Peak Magnitude: {magnitude:.2f}
+    - Depth: {depth_m:.0f}m
+    - Wells Affected: {wells_count}
+
+    GEOLOGICAL CONTEXT (Illinois Basin):
+    - Overburden (<1400m): Protected groundwater
+    - Caprock (1400-1600m): Primary seal  
+    - Reservoir (>2000m): Injection zone
+
+    OUTPUT FORMAT (Markdown):
+    ## 🔍 FINAL RESOLUTION
+    **SEVERITY:** [Final severity classification]
+
+    **RESOLUTION:** [Brief statement - event ended, how it resolved]
+
+    **CONTAINMENT:** [Final containment assessment - was integrity maintained?]
+
+    **OPERATIONAL PROTOCOLS:** [Conclusion of standard response procedures]
+    **COMPLIANCE:** [Documentation requirements for regulatory reporting]
+    **STAKEHOLDER FOLLOW-UP:** [When to request final reports/verification, if any]
+
+    Rules:
+    - Use Markdown formatting (bold keys, newlines between sections).
+    - STRICTLY include blank lines between sections.
+    - Concise but informative statements, NOT full paragraphs
+    - Provide closure - was field safe throughout?
+    - Identify any required follow-up documentation
+    - Use advisory or procedural language (e.g., "Operations should verify...", "Protocol requires...").

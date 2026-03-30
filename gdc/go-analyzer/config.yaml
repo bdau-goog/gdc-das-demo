@@ -1,0 +1,137 @@
+# ============================================================================
+# Go Analyzer Configuration - ML Sidecar Architecture v11
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# RabbitMQ Connection
+# ----------------------------------------------------------------------------
+rabbitmq_host: rabbitmq.rabbitmq-system.svc.cluster.local
+rabbitmq_port: 5672
+rabbitmq_user: das-processor
+rabbitmq_pass: secure-password
+rabbitmq_queue: streaming-analyzer-queue
+rabbitmq_exchange: das.strain.data
+rabbitmq_routing_key: "strain.#"
+rabbitmq_heartbeat: 300
+rabbitmq_prefetch_count: 50
+# Bug 8 fix: explicit queue names so go-analyzer does not rely on silent
+# defaults coded in main.go. Both keys are now present in the config file.
+rabbitmq_storage_queue: das.storage.analyzer
+rabbitmq_cold_store_queue: das.cold.data
+
+# ----------------------------------------------------------------------------
+# gRPC Connection (Hot Path to Cloud)
+# ----------------------------------------------------------------------------
+grpc_server_addr: gemini-assessor:50051
+
+# ----------------------------------------------------------------------------
+# BigQuery Configuration (GCP) - v13 NOTE
+# Bug 9 fix: All BQ writes now flow exclusively through edge-uplink (WORM vault).
+# go-analyzer no longer writes to BigQuery directly. These keys are retained
+# so config.yaml parses cleanly without unknown-field errors, but none of them
+# drive any runtime behaviour in go-analyzer. Do NOT add back a Fatalf guard
+# on these fields — it blocks startup when they are absent or empty.
+# ----------------------------------------------------------------------------
+bq_project_id: ceraweek-03363036-project-3
+# bq_dataset: carbon_sequestration          # UNUSED — all BQ via edge-uplink
+# bq_events_master_table: events_master     # UNUSED
+# bq_event_detections_table: event_detections # UNUSED
+# bq_event_updates_table: event_updates     # UNUSED
+# bq_ml_training_table: ml_training_data    # UNUSED
+# bq_anomaly_events_table: anomaly_events   # UNUSED
+# bq_well_performance_table: well_performance_timeseries # UNUSED
+# bq_snapshots_table: das_sparse_snapshots  # UNUSED
+# bq_propagation_table: event_propagation   # UNUSED
+
+# Batch write intervals (seconds)
+flush_interval_anomaly: 1
+flush_interval_performance: 10
+# V14.1: Reduced from 30s to 5s.
+# V21: Reduced from 5s to 1s (same as flush_interval_anomaly).
+# Root cause of single-well visualization bug: a 1.5s burst resolves at t=1.5s, the UI
+# shows it at t=2-3s. At 5s flush, NO event-triggered snapshots are in Postgres yet when
+# the plotly-visualizer queries. The query falls back to the most recent pre-event baseline
+# snapshot per well. Injection wells have elevated baseline noise vs monitoring wells, so
+# after global_max_strain normalization only they clear the 5% threshold — causing the
+# "single well shows strain" symptom. At 1s flush: event-triggered snapshots arrive in
+# Postgres by t~1.1s (before any burst event is visible in the UI at t~2s).
+flush_interval_snapshots: 1
+flush_interval_propagation: 1
+
+# ----------------------------------------------------------------------------
+# API Configuration
+# ----------------------------------------------------------------------------
+api_port: 5001
+
+# ----------------------------------------------------------------------------
+# Fast Anomaly Detection (Threshold-based)
+# ----------------------------------------------------------------------------
+fast_enabled: true
+fast_window_seconds: 10
+fast_sensitivity: 3.5
+# UPDATED: Lowered threshold from 0.0005 to 0.0003 (True 3-sigma)
+# REASON: Unlocked by Robust Statistics (MAD) which prevents false positives
+fast_minimum_threshold: 0.0003
+# DEPRECATED: fast_baseline_percentile is no longer used (replaced by MAD)
+fast_baseline_percentile: 10
+fast_baseline_exclusion_seconds: 3
+
+# ----------------------------------------------------------------------------
+# Slow Anomaly Detection (Threshold-based)
+# ----------------------------------------------------------------------------
+slow_enabled: true
+slow_short_window_minutes: 10
+slow_long_window_minutes: 120
+slow_sensitivity: 1.2
+
+# ----------------------------------------------------------------------------
+# Spatial Tracking
+# ----------------------------------------------------------------------------
+fiber_length_m: 2240
+affected_depth_threshold: 0.3
+glacial_base_m: 300
+maquoketa_base_m: 1200
+
+# ----------------------------------------------------------------------------
+# Data Compression & Sampling
+# ----------------------------------------------------------------------------
+sparse_snapshot_interval: 10
+trend_summary_interval: 60
+
+# ----------------------------------------------------------------------------
+# Event Lifecycle (v11 Master-Detail)
+# ----------------------------------------------------------------------------
+event_periodic_write_interval: 10
+# BUG-FIX-#1: Increased timeout from 3s to 30s (2026-01-29)
+# REASON: 3s was too aggressive, events resolved before detection stabilized
+event_resolution_timeout_sec: 30
+event_durations:
+  unknown: 5                     # SAFETY NET: orphaned pre-classification events resolve quickly
+  microseismic_local: 5          # burst lasts 1.5s, 5s silence → resolved in ~7s total
+  microseismic_regional: 5       # burst lasts 2s, 5s silence → resolved in ~7s total
+  surface_casing_leak: 45        # leak runs 2min, then 45s visible tail → ~2:45 total
+  aquifer_breach: 45             # same
+  packer_bypass: 45              # same
+  normal_operations: 5
+
+# Hysteresis configuration
+hysteresis_enabled: true
+hysteresis_samples_sustained: 50
+hysteresis_samples_burst: 1
+
+# ----------------------------------------------------------------------------
+# Logging Configuration
+# ----------------------------------------------------------------------------
+log_level: INFO
+log_detected_events: true
+log_status_reports: true
+log_validated_events: true
+log_sa_only_events: true
+log_physics_scoring: false    # Toggle to see 6-detector scoring output
+
+# ----------------------------------------------------------------------------
+# Performance Tuning
+# ----------------------------------------------------------------------------
+max_buffer_size: 10000
+worker_pool_size: 100
+batch_write_size: 50

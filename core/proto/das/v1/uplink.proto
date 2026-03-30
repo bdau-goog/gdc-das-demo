@@ -1,0 +1,125 @@
+syntax = "proto3";
+
+package das.v1;
+
+option go_package = "github.com/bdau-goog/gdc-das-cs/proto/das/v1;dasv1";
+
+import "google/protobuf/timestamp.proto";
+
+// Unified Uplink Message for all Edge-to-Cloud data
+message StorageRecord {
+  oneof payload {
+    EventMaster event_master = 1;
+    EventDetection event_detection = 2;
+    EventUpdate event_update = 3;
+    MetricRecord metric_record = 4;
+    SnapshotRecord snapshot_record = 5;
+    WellTelemetry well_telemetry = 6;
+  }
+}
+
+// ----------------------------------------------------------------------------
+// ANALYZER DATA STRUCTURES
+// ----------------------------------------------------------------------------
+
+message EventMaster {
+  string event_id = 1;
+  string event_type = 2;
+  google.protobuf.Timestamp onset_timestamp = 3;
+  google.protobuf.Timestamp resolution_timestamp = 4;
+  string source_well_id = 5;
+  double source_magnitude = 6;
+  double source_depth_m = 7;
+  string formation = 8;
+  string model_prediction = 9;
+  double confidence_score = 10;
+  string severity_level = 11;
+  string lifecycle_phase = 12;
+  string event_status = 13;
+  int64 wells_affected_count = 14;
+  double max_propagation_distance_m = 15;
+  double total_duration_seconds = 16;
+  double peak_magnitude = 17;
+  bool regulatory_reportable = 18;
+  bool epa_notification_required = 19;
+  bool ai_assessment_available = 20;
+  string features_json = 21;
+  google.protobuf.Timestamp created_at = 22;
+  google.protobuf.Timestamp updated_at = 23;
+}
+
+message EventDetection {
+  string detection_id = 1;
+  string event_id = 2;
+  string well_id = 3;
+  google.protobuf.Timestamp detection_timestamp = 4;
+  string detection_method = 5;
+  string anomaly_type = 6;
+  double detected_magnitude = 7;
+  int64 peak_channel = 8;
+  double peak_depth_m = 9;
+  double affected_depth_min_m = 10;
+  double affected_depth_max_m = 11;
+  bool is_source_well = 12;
+  double distance_from_source_m = 13;
+  double propagation_delay_seconds = 14;
+  double signal_attenuation_ratio = 15;
+  double wave_velocity_mps = 16;
+  string local_ml_prediction = 17;
+  double local_confidence = 18;
+  string ground_truth_label = 19;
+  google.protobuf.Timestamp created_at = 20;
+}
+
+message EventUpdate {
+  string event_id = 1;
+  int32 update_sequence = 2;
+  google.protobuf.Timestamp update_timestamp = 3;
+  string update_type = 4;
+  string current_status = 5;
+  double current_magnitude = 6;
+  string current_phase = 7;
+  double cumulative_duration_seconds = 8;
+  int64 wells_currently_affected = 9;
+  double max_magnitude_observed = 10;
+  google.protobuf.Timestamp created_at = 11;
+}
+
+message MetricRecord {
+  string service_name = 1;
+  string metric_name = 2;
+  double value = 3;
+  map<string, string> labels = 4;
+  google.protobuf.Timestamp timestamp = 5;
+}
+
+message SnapshotRecord {
+  string well_id = 1;
+  google.protobuf.Timestamp timestamp = 2;
+  repeated double strain_rate_snapshot = 3;
+}
+
+// ----------------------------------------------------------------------------
+// OPS SIMULATOR DATA STRUCTURES
+// ----------------------------------------------------------------------------
+
+message WellTelemetry {
+  google.protobuf.Timestamp timestamp = 1;
+  string well_id = 2;
+  string well_type = 3;
+  double injection_rate_tons_day = 4;
+  double target_rate_tons_day = 5;
+  double cumulative_co2_tons = 6;
+  double wellhead_pressure_psi = 7;
+  double bottomhole_pressure_psi = 8;
+  double formation_pressure_psi = 9;
+  double wellhead_temp_f = 10;
+  double formation_temp_f = 11;
+  double pump_power_kw = 12;
+  double cumulative_revenue_usd = 13;
+  double capacity_utilization_percent = 14;
+  double injection_efficiency_tons_psi = 15;
+  string injection_status = 16;
+  double uptime_hours = 17;
+  google.protobuf.Timestamp last_maintenance = 18;
+}

@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: das-web-trigger
+  labels:
+    app: das-web-trigger
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: das-web-trigger
+  template:
+    metadata:
+      labels:
+        app: das-web-trigger
+    spec:
+      serviceAccountName: das-puller-sa
+      initContainers:
+      - name: cloud-sql-proxy
+        image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.15.2
+        imagePullPolicy: IfNotPresent
+        restartPolicy: Always
+        args:
+          - "--structured-logs"
+          - "--port=5432"
+          - "das-demo-tf:us-central1:das-hot-events-db"
+          - "--credentials-file=/etc/cloudsql/key.json"
+          - "--health-check"
+          - "--http-address=0.0.0.0"
+        startupProbe:
+          httpGet:
+            path: /startup
+            port: 9090
+          initialDelaySeconds: 1
+          periodSeconds: 1
+          failureThreshold: 30
+        securityContext:
+          runAsNonRoot: true
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "200m"
+        volumeMounts:
+          - name: cloudsql-key-volume
+            mountPath: /etc/cloudsql
+            readOnly: true
+      containers:
+        - name: das-web-trigger
+          image: us-central1-docker.pkg.dev/das-demo-tf/gdc-das/das-web-trigger
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: MQTT_RELAY_HOST
+              value: "mqtt-relay"
+            - name: MQTT_RELAY_PORT
+              value: "1883"
+            - name: MQTT_TOPIC
+              value: "demo/trigger"
+            - name: POSTGRES_HOST
+              value: "127.0.0.1"
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: username
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: postgres-credentials
+                  key: password
+            - name: POSTGRES_DB
+              value: "das_hot_store_v13"
+            - name: MQTT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: das-security-token
+                  key: token
+      volumes:
+      - name: cloudsql-key-volume
+        secret:
+          secretName: das-store-key

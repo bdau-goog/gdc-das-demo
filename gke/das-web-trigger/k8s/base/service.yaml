@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: das-web-trigger-svc
+  labels:
+    app: das-web-trigger
+spec:
+  # ClusterIP: das-web-trigger is now served through the shared Nginx Ingress Controller
+  # at ui_ingress_ip (das-ui.bdau.io by default). No standalone LoadBalancer needed.
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: 8080
+      protocol: TCP
+  selector:
+    app: das-web-trigger

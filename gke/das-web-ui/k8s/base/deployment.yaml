@@ -1,0 +1,137 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: das-web-ui
+  labels:
+    app: das-web-ui
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: das-web-ui
+  template:
+    metadata:
+      labels:
+        app: das-web-ui
+    spec:
+      serviceAccountName: das-puller-sa
+      initContainers:
+      - name: cloud-sql-proxy
+        image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.15.2
+        args:
+          - "das-demo-tf:us-central1:das-hot-events-db"
+          - "--credentials-file=/secrets/cloudsql/key.json"
+          - "--health-check"
+          - "--http-address=0.0.0.0"
+          - "--http-port=9090"
+        ports:
+          - containerPort: 5432
+        volumeMounts:
+          - name: cloudsql-sa-key
+            mountPath: /secrets/cloudsql
+            readOnly: true
+        startupProbe:
+          httpGet:
+            path: /startup
+            port: 9090
+          initialDelaySeconds: 2
+          periodSeconds: 2
+          failureThreshold: 15
+        restartPolicy: Always
+      containers:
+      - name: das-web-ui
+        image: us-central1-docker.pkg.dev/das-demo-tf/gdc-das/das-web-ui:v1.0
+        ports:
+        - containerPort: 8080
+        env:
+        - name: DB_HOST
+          value: "127.0.0.1"
+        - name: DB_NAME
+          value: "das_hot_store_v13"
+        - name: DB_USER
+          value: "postgres"
+        # External URL of plotly-visualizer — used by the browser for 3D iframe rendering.
+        # Update this value if the plotly-visualizer LoadBalancer IP changes.
+        - name: PLOTLY_VISUALIZER_URL
+          valueFrom:
+            configMapKeyRef:
+              name: das-infra-config
+              key: plotly-visualizer-url
+        # Phase 3 — Vertex AI / Gemini chat engine
+        # Uses das-assessor-key (das-assessor-sa) — the same SA used by gemini-assessor.
+        # This SA already has roles/aiplatform.user; no additional IAM grants needed.
+        - name: GOOGLE_APPLICATION_CREDENTIALS
+          value: "/secrets/gcp/key.json"
+        - name: GCP_PROJECT
+          value: "das-demo-tf"
+        - name: GCP_LOCATION
+          value: "us-central1"
+        # Model name — update ConfigMap/env var to switch models without rebuilding.
+        # Confirmed accessible in das-demo-tf/us-central1 (2026-03-17): gemini-2.5-flash
+        - name: GEMINI_MODEL
+          value: "gemini-2.5-flash"
+        # RAG corpus resource name — leave empty to skip Plane 1 (document retrieval).
+        # Format: projects/{project}/locations/{location}/ragCorpora/{corpus_id}
+        # Populate using: python scripts/manage_rag_corpus.py --action create
+        - name: RAG_CORPUS_NAME
+          value: "projects/147004782883/locations/us-west1/ragCorpora/3458764513820540928"
+        - name: RAG_LOCATION
+          value: "us-west1"
+        volumeMounts:
+        - name: db-credentials
+          mountPath: /secrets/db
+          readOnly: true
+        # Dedicated Gemini/Vertex AI SA key — same SA as gemini-assessor (das-assessor-sa)
+        - name: gcp-key
+          mountPath: /secrets/gcp
+          readOnly: true
+        - name: chat-prompts
+          mountPath: /app/config
+          readOnly: true
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "256Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"
+      volumes:
+        - name: cloudsql-sa-key
+          secret:
+            secretName: das-viewer-key
+        - name: db-credentials
+          secret:
+            secretName: postgres-credentials
+        # Dedicated Vertex AI / Gemini SA key (das-assessor-sa — same as gemini-assessor)
+        - name: gcp-key
+          secret:
+            secretName: das-assessor-key
+        - name: chat-prompts
+          configMap:
+            name: das-chat-prompts
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: das-web-ui
+  labels:
+    app: das-web-ui
+  annotations:
+    # NEG annotation: tells GKE Ingress to use Network Endpoint Groups (container-native LB)
+    # This is required for GKE HTTP(S) Ingress (ALB) to route directly to pods.
+    cloud.google.com/neg: '{"ingress": true}'
+spec:
+  type: NodePort
+  ports:
+  - port: 80
+    targetPort: 8080
+    protocol: TCP
+    name: http
+  selector:
+    app: das-web-ui

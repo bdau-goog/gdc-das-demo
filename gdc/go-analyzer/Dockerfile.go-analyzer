@@ -1,0 +1,30 @@
+FROM golang:1.25 AS builder
+
+WORKDIR /app
+
+# Copy shared proto
+COPY core/proto/ core/proto/
+
+# Copy service files
+COPY gdc/go-analyzer/ gdc/go-analyzer/
+
+WORKDIR /app/gdc/go-analyzer
+RUN go mod download
+
+# Tidy dependencies and build
+RUN go mod tidy
+RUN CGO_ENABLED=1 GOOS=linux go build -o go_analyzer .
+
+# Runtime image
+FROM debian:bookworm-slim
+
+WORKDIR /app
+
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /app/gdc/go-analyzer/go_analyzer .
+COPY --from=builder /app/gdc/go-analyzer/config.yaml ./config.yaml
+
+EXPOSE 5001
+
+ENTRYPOINT ["./go_analyzer"]

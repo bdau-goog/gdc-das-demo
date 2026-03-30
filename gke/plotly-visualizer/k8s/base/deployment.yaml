@@ -1,0 +1,82 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: plotly-visualizer
+  labels:
+    app: plotly-visualizer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: plotly-visualizer
+  template:
+    metadata:
+      labels:
+        app: plotly-visualizer
+    spec:
+      serviceAccountName: das-puller-sa
+      initContainers:
+      - name: cloud-sql-proxy
+        image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.15.2
+        args:
+          - "das-demo-tf:us-central1:das-hot-events-db"
+          - "--credentials-file=/secrets/cloudsql/key.json"
+          - "--health-check"
+          - "--http-address=0.0.0.0"
+          - "--http-port=9090"
+        ports:
+          - containerPort: 5432
+        volumeMounts:
+          - name: cloudsql-sa-key
+            mountPath: /secrets/cloudsql
+            readOnly: true
+        startupProbe:
+          httpGet:
+            path: /startup
+            port: 9090
+          initialDelaySeconds: 2
+          periodSeconds: 2
+          failureThreshold: 15
+        restartPolicy: Always
+      containers:
+      - name: plotly-visualizer
+        image: us-central1-docker.pkg.dev/das-demo-tf/gdc-das/plotly-visualizer:v1.0
+        ports:
+        - containerPort: 8000
+        env:
+        - name: DB_HOST
+          value: "127.0.0.1"
+        volumeMounts:
+        - name: db-credentials
+          mountPath: /secrets/db
+          readOnly: true
+        - name: maps-api-key
+          mountPath: /secrets/maps
+          readOnly: true
+      volumes:
+        - name: cloudsql-sa-key
+          secret:
+            secretName: das-viewer-key
+        - name: db-credentials
+          secret:
+            secretName: postgres-credentials
+        - name: maps-api-key
+          secret:
+            secretName: maps-api-key
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: plotly-visualizer
+  labels:
+    app: plotly-visualizer
+spec:
+  # ClusterIP — Nginx Ingress Controller handles external access and Basic Auth.
+  # The plotly_visualizer_ip static IP from Terraform is assigned to the
+  # Nginx Ingress Controller's LoadBalancer Service (see GKE_FROM_SCRATCH.md).
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 8000
+  selector:
+    app: plotly-visualizer

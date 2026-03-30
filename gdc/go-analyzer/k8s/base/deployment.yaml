@@ -1,0 +1,113 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: go-analyzer
+  labels:
+    app: go-analyzer
+    version: v1.0
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: go-analyzer
+  template:
+    metadata:
+      labels:
+        app: go-analyzer
+        version: v1.0
+    spec:
+      serviceAccountName: das-puller-sa
+
+      volumes:
+      - name: app-config
+        emptyDir: {}
+      - name: config-volume
+        configMap:
+          name: go-analyzer-config
+
+      initContainers:
+      - name: config-init
+        image: busybox:1.36
+        command: ['sh', '-c', 'sed -e "s|__RABBITMQ_USER__|$RABBITMQ_USER|g" -e "s|__RABBITMQ_PASS__|$RABBITMQ_PASS|g" /config-src/config.yaml > /app-config/config.yaml']
+        env:
+        - name: RABBITMQ_USER
+          valueFrom:
+            secretKeyRef:
+              name: rabbitmq-credentials
+              key: username
+        - name: RABBITMQ_PASS
+          valueFrom:
+            secretKeyRef:
+              name: rabbitmq-credentials
+              key: password
+        volumeMounts:
+        - name: config-volume
+          mountPath: /config-src
+        - name: app-config
+          mountPath: /app-config
+
+      containers:
+      # ======================================================================
+      # Go Analyzer (Main Application)
+      # ======================================================================
+      - name: analyzer
+        image: us-central1-docker.pkg.dev/ceraweek-03363036-project-3/gdc-das/go-analyzer
+        imagePullPolicy: Always
+
+        env:
+        - name: RABBITMQ_HOST
+          value: "rabbitmq"
+        - name: RABBITMQ_USER
+          valueFrom:
+            secretKeyRef:
+              name: rabbitmq-credentials
+              key: username
+        - name: RABBITMQ_PASS
+          valueFrom:
+            secretKeyRef:
+              name: rabbitmq-credentials
+              key: password
+        - name: AUTH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: das-security-token
+              key: token
+
+        ports:
+        - containerPort: 5001
+          name: api
+          protocol: TCP
+
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "256Mi"
+          limits:
+            cpu: "4000m"
+            memory: "4Gi"
+
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 5001
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 5001
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+
+        volumeMounts:
+        - name: app-config
+          mountPath: /app/config.yaml
+          subPath: config.yaml
+          readOnly: true
+
+

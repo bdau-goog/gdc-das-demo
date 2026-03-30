@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: go-simulator
+  namespace: gdc-das-dev
+  labels:
+    app: go-simulator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: go-simulator
+  template:
+    metadata:
+      labels:
+        app: go-simulator
+    spec:
+      serviceAccountName: das-puller-sa
+      containers:
+      - name: go-simulator
+        image: us-central1-docker.pkg.dev/ceraweek-03363036-project-3/gdc-das/go-simulator:v1
+        imagePullPolicy: Always
+        env:
+        - name: RABBITMQ_HOST
+          value: "rabbitmq"
+        - name: RABBITMQ_USER
+          value: "das-processor"
+        - name: RABBITMQ_PASS
+          valueFrom:
+            secretKeyRef:
+              name: rabbitmq-credentials
+              key: password
+        ports:
+        - containerPort: 5000
+          name: api
+          protocol: TCP
+        volumeMounts:
+        - name: config-volume
+          mountPath: /app/das_simulator_config.yaml
+          subPath: das_simulator_config.yaml
+      volumes:
+      - name: config-volume
+        configMap:
+          name: das-simulator-config

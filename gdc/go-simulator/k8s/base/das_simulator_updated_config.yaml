@@ -1,0 +1,102 @@
+project:
+  name: Alphabet-ADM Carbon Sequestration Monitoring (Maroa Extension)
+  reference_location:
+    latitude: 39.876963
+    longitude: -88.89341
+  site: Decatur Complex - Industrial Scale Phase III
+  version: 2026.1
+
+# Updated Formations: Mt. Simon (Reservoir), Eau Claire (Caprock), Ironton-Galesville (Unauthorized Zone)
+wells:
+  # --- INJECTION WELLS ---
+  INJ-01: # Real-world CCS1 (The Pilot Injector)
+    coordinates: {latitude: 39.876963, longitude: -88.89341, x_offset_m: 0, y_offset_m: 0}
+    depths:
+      monitoring_depth_m: 2149.4
+      total_depth_m: 2205.5
+    operations:
+      co2_capacity_tons_day: 2740 # Original 1M tonne/year permit
+      formation: Mt. Simon Sandstone
+      injection_zone: Primary Reservoir
+    well_type: injection
+
+  INJ-02: # Real-world CCS2 (Industrial CCS)
+    coordinates: {latitude: 39.871565, longitude: -88.9028, x_offset_m: -800, y_offset_m: -600}
+    depths:
+      monitoring_depth_m: 2150.0
+      total_depth_m: 2210.0
+    operations:
+      co2_capacity_tons_day: 3013 # 1.1M tonne/year scale
+      formation: Mt. Simon Sandstone
+      injection_zone: Primary Reservoir
+    well_type: injection
+
+  INJ-03: # Real-world CCS5 (Maroa Extension Well)
+    coordinates: {latitude: 39.867974, longitude: -88.888729, x_offset_m: 400, y_offset_m: -1000}
+    depths:
+      monitoring_depth_m: 2145.0
+      total_depth_m: 2200.0
+    operations:
+      co2_capacity_tons_day: 3050 # 2026 Extension Target
+      formation: Mt. Simon Sandstone
+      injection_zone: Lower Mt. Simon
+    well_type: injection
+
+  # --- DEEP MONITORING WELLS (RECOMPLETED 2025) ---
+  MON-01: # Real-world VW1 (Verification Well 1)
+    coordinates: {latitude: 39.876963, longitude: -88.899266, x_offset_m: -500, y_offset_m: 0}
+    depths: {monitoring_depth_m: 2149.4, total_depth_m: 2160.0}
+    monitoring: {formation: Mt. Simon Sandstone, purpose: Plume monitoring}
+    well_type: monitoring
+
+  MON-02: # Real-world VW2 (Verification Well 2)
+    coordinates: {latitude: 39.876963, longitude: -88.887554, x_offset_m: 500, y_offset_m: 0}
+    depths: {monitoring_depth_m: 2149.4, total_depth_m: 2160.0}
+    monitoring: {formation: Mt. Simon Sandstone, purpose: Plume monitoring}
+    well_type: monitoring
+
+  # --- REGIONAL & FAR-FIELD MONITORING ---
+  MON-03: # Real-world VW4 (Maroa North)
+    coordinates: {latitude: 39.885952, longitude: -88.89341, x_offset_m: 0, y_offset_m: 1000}
+    depths: {monitoring_depth_m: 2129.6, total_depth_m: 2140.0}
+    monitoring: {formation: Mt. Simon Sandstone, purpose: Extension monitoring}
+    well_type: monitoring
+
+  MON-04: # Real-world VW5 (Maroa South)
+    coordinates: {latitude: 39.863479, longitude: -88.89341, x_offset_m: 0, y_offset_m: -1500}
+    depths: {monitoring_depth_m: 2129.6, total_depth_m: 2140.0}
+    monitoring: {formation: Mt. Simon Sandstone, purpose: Extension monitoring}
+    well_type: monitoring
+
+  # --- INTEGRITY MONITORING (CRITICAL THRESHOLDS) ---
+  MON-05: # Secondary Seal Check (Unauthorized Zone)
+    coordinates: {latitude: 39.889543, longitude: -88.876952, x_offset_m: 1400, y_offset_m: 1400}
+    depths: {monitoring_depth_m: 1524.0, total_depth_m: 1550.0} # 5,000 ft leak threshold
+    monitoring: {formation: Ironton-Galesville, purpose: Fluid migration detection}
+    well_type: monitoring
+
+  MON-06: # Caprock Integrity (Primary Seal)
+    coordinates: {latitude: 39.864383, longitude: -88.909868, x_offset_m: -1400, y_offset_m: -1400}
+    depths: {monitoring_depth_m: 1524.0, total_depth_m: 1550.0}
+    monitoring: {formation: Eau Claire Formation, purpose: Seal integrity}
+    well_type: monitoring
+
+  # --- AQUIFER PROTECTION ---
+  MON-07: # Mahomet Aquifer Sentinel
+    coordinates: {latitude: 39.883258, longitude: -88.901684, x_offset_m: -700, y_offset_m: 700}
+    depths: {monitoring_depth_m: 33.5, total_depth_m: 110.0} # Real-world shallow depth
+    monitoring: {formation: Glacial Drift (Mahomet), purpose: Public water protection}
+    well_type: monitoring
+
+  MON-08: # Mahomet Aquifer Sentinel
+    coordinates: {latitude: 39.870668, longitude: -88.885136, x_offset_m: 700, y_offset_m: -700}
+    depths: {monitoring_depth_m: 33.5, total_depth_m: 110.0}
+    monitoring: {formation: Glacial Drift (Mahomet), purpose: Public water protection}
+    well_type: monitoring
+
+  # --- GEOPHYSICAL BASELINE ---
+  MON-09: # Real-world GM1 (Seismic Monitoring)
+    coordinates: {latitude: 39.901908, longitude: -88.89341, x_offset_m: 0, y_offset_m: 5000}
+    depths: {monitoring_depth_m: 2240.0, total_depth_m: 2250.0}
+    monitoring: {formation: Precambrian Basement, purpose: Induced seismicity monitoring}
+    well_type: monitoring

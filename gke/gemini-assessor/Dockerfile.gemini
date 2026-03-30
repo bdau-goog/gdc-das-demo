@@ -1,0 +1,33 @@
+# Dockerfile for Gemini LLM Event Assessor
+# Fixed: Proper Vertex AI SDK installation
+
+FROM python:3.11-slim
+
+WORKDIR /app
+
+# Copy requirements first for better caching
+COPY requirements.txt .
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy all application code (including grpc server, proto_generated, etc.)
+COPY . .
+
+# Ensure proto_generated is a package
+RUN touch proto_generated/__init__.py
+
+# Run as non-root user
+RUN useradd -m -u 1000 assessor && \
+    chown -R assessor:assessor /app
+USER assessor
+
+# Set Python to run unbuffered
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONPATH="${PYTHONPATH}:/app/proto_generated"
+
+# Expose gRPC port
+EXPOSE 50051
+
+# Run the assessor (Polling Service)
+CMD ["python", "gemini_assessor_poller.py"]

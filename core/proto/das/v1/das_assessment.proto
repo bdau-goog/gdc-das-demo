@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package das.v1;
+
+option go_package = "github.com/bdau-goog/gdc-das-cs/proto/das/v1;dasv1";
+
+// Service for reporting events from Edge (Go-Analyzer) to Cloud (Assessor)
+service AssessmentService {
+  // Bidirectional streaming for high-throughput event reporting
+  rpc ReportEvent(stream AssessmentRequest) returns (stream AssessmentResponse);
+}
+
+// The physics-based event data from the Edge
+message AssessmentRequest {
+  string event_id = 1;
+  string timestamp = 2;          // ISO8601 string
+  string classification = 3;     // e.g., "pressure_leak", "microseismic"
+  string status = 4;             // "ACTIVE", "RESOLVED"
+  double duration_seconds = 5;
+  double stability_score = 6;    // 0.0 to 1.0
+  double peak_magnitude = 7;
+  string source_well = 8;
+  double depth_m = 9;
+}
+
+// Acknowledgment from the Cloud
+message AssessmentResponse {
+  string event_id = 1;
+  string status = 2;             // "RECEIVED", "SKIPPED", "ERROR"
+  string error_message = 3;
+}

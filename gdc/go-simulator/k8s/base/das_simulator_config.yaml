@@ -1,0 +1,428 @@
+# =============================================================================
+# DAS Simulator Configuration — CANDIDATE v2026.1
+# =============================================================================
+#
+# PROVENANCE:
+#   This file is a composite of:
+#     - das_simulator_config.yaml     (operational base: anomaly_models,
+#                                      das_system, rabbitmq, resolution_profiles)
+#     - das_simulator_updated_config.yaml (corrected field science: real formation
+#                                          names, depths, CO2 capacities, project
+#                                          metadata from IBDP peer-reviewed literature)
+#
+# STATUS: CANDIDATE — review before promoting to das_simulator_config.yaml.
+#         Do NOT deploy until validated.
+#
+# WELL ID STRATEGY:
+#   Canonical IDs are the real-world IBDP names (CCS1, CCS2, CCS5, VW1 …).
+#   These are the config map keys, the wire IDs in RabbitMQ messages, and the
+#   primary keys in the Postgres well_definitions table.
+#
+#   The `alias` field on each well stores the legacy logical ID (INJ-01, MON-01 …)
+#   for backward compatibility with MQTT developers and any existing tooling that
+#   still sends the old names. The alias resolver in go-simulator/main.go
+#   silently maps old → new at the trigger/resolve API boundary.
+#
+#   Wells with no IBDP short name (MON-05, MON-06, MON-07, MON-08) retain their
+#   logical IDs as the canonical key; no alias is needed.
+#
+# WHAT CHANGED vs das_simulator_config.yaml:
+#   - Well map keys: INJ-01→CCS1, INJ-02→CCS2, INJ-03→CCS5,
+#                    MON-01→VW1, MON-02→VW2, MON-03→VW4, MON-04→VW5, MON-09→GM1
+#   - project.name / project.site / project.version updated to IBDP standard
+#   - Formation names corrected: "Young Sandstone" → "Mt. Simon Sandstone";
+#     "Greyband Shale" → "Eau Claire Formation" (primary caprock, MON-06) and
+#     "Ironton-Galesville" (unauthorized migration zone, MON-05)
+#   - CO2 capacities corrected to real IBDP permit values (500/450/475 → 2740/3013/3050 t/day)
+#   - CCS5 injection_zone: "Primary" → "Lower Mt. Simon" (Maroa Extension)
+#   - MON-05/06 monitoring_depth_m: 1500.0 → 1524.0 m (exact 5,000 ft EPA threshold)
+#   - MON-07/08 depths corrected: 200.0 → 33.5 m (real Mahomet Aquifer depth)
+#   - GM1 depth/formation corrected: 2129.6 → 2240.0 m, Precambrian Basement
+#   - MON-06 lat corrected: 39.879383 → 39.864383 (matches config source-of-truth)
+#   - MON-04/VW5 lat corrected: 39.868479 → 39.863479 (matches config source-of-truth)
+# =============================================================================
+
+project:
+  name: Alphabet-ADM Carbon Sequestration Monitoring (Maroa Extension)
+  reference_location:
+    latitude: 39.876963
+    longitude: -88.89341
+  site: Decatur Complex - Industrial Scale Phase III
+  version: "2026.1"
+
+# =============================================================================
+# WELLS
+# =============================================================================
+wells:
+
+  # ---------------------------------------------------------------------------
+  # INJECTION WELLS
+  # ---------------------------------------------------------------------------
+
+  CCS1:
+    # Legacy alias: INJ-01 — The original IBDP pilot injector (2011 permit, 1M tonne/year)
+    alias: INJ-01
+    coordinates:
+      latitude: 39.876963
+      longitude: -88.89341
+      x_offset_m: 0
+      y_offset_m: 0
+    depths:
+      monitoring_depth_m: 2149.4
+      total_depth_m: 2205.5
+    operations:
+      # 2,740 t/day = 1,000,050 t/year (original IBDP permit)
+      co2_capacity_tons_day: 2740
+      formation: Mt. Simon Sandstone
+      injection_zone: Primary Reservoir
+    well_type: injection
+
+  CCS2:
+    # Legacy alias: INJ-02 — Industrial-scale CCS (ADM ethanol plant capture, 2017)
+    alias: INJ-02
+    coordinates:
+      latitude: 39.871565
+      longitude: -88.9028
+      x_offset_m: -800
+      y_offset_m: -600
+    depths:
+      monitoring_depth_m: 2150.0
+      total_depth_m: 2210.0
+    operations:
+      # 3,013 t/day = 1,099,745 t/year (ADM industrial permit)
+      co2_capacity_tons_day: 3013
+      formation: Mt. Simon Sandstone
+      injection_zone: Primary Reservoir
+    well_type: injection
+
+  CCS5:
+    # Legacy alias: INJ-03 — Maroa Extension well (Phase III, 2026 target)
+    alias: INJ-03
+    coordinates:
+      latitude: 39.867974
+      longitude: -88.888729
+      x_offset_m: 400
+      y_offset_m: -1000
+    depths:
+      monitoring_depth_m: 2145.0
+      total_depth_m: 2200.0
+    operations:
+      # 3,050 t/day = 2026 extension project target
+      co2_capacity_tons_day: 3050
+      formation: Mt. Simon Sandstone
+      # Lower Mt. Simon is the target for extension wells (deeper, higher porosity)
+      injection_zone: Lower Mt. Simon
+    well_type: injection
+
+  # ---------------------------------------------------------------------------
+  # DEEP MONITORING WELLS — Mt. Simon Reservoir Surveillance
+  # ---------------------------------------------------------------------------
+
+  VW1:
+    # Legacy alias: MON-01 — Verification Well 1 (recompleted 2025, deep fiber)
+    alias: MON-01
+    coordinates:
+      latitude: 39.876963
+      longitude: -88.899266
+      x_offset_m: -500
+      y_offset_m: 0
+    depths:
+      monitoring_depth_m: 2149.4
+      total_depth_m: 2160.0
+    monitoring:
+      formation: Mt. Simon Sandstone
+      purpose: Plume monitoring
+    well_type: monitoring
+
+  VW2:
+    # Legacy alias: MON-02 — Verification Well 2
+    alias: MON-02
+    coordinates:
+      latitude: 39.876963
+      longitude: -88.887554
+      x_offset_m: 500
+      y_offset_m: 0
+    depths:
+      monitoring_depth_m: 2149.4
+      total_depth_m: 2160.0
+    monitoring:
+      formation: Mt. Simon Sandstone
+      purpose: Plume monitoring
+    well_type: monitoring
+
+  # ---------------------------------------------------------------------------
+  # REGIONAL & FAR-FIELD MONITORING — Maroa Extension Perimeter
+  # ---------------------------------------------------------------------------
+
+  VW4:
+    # Legacy alias: MON-03 — Maroa North sentinel
+    alias: MON-03
+    coordinates:
+      latitude: 39.885952
+      longitude: -88.89341
+      x_offset_m: 0
+      y_offset_m: 1000
+    depths:
+      monitoring_depth_m: 2129.6
+      total_depth_m: 2140.0
+    monitoring:
+      formation: Mt. Simon Sandstone
+      purpose: Extension monitoring (Maroa North)
+    well_type: monitoring
+
+  VW5:
+    # Legacy alias: MON-04 — Maroa South sentinel
+    alias: MON-04
+    coordinates:
+      latitude: 39.863479
+      longitude: -88.89341
+      x_offset_m: 0
+      y_offset_m: -1500
+    depths:
+      monitoring_depth_m: 2129.6
+      total_depth_m: 2140.0
+    monitoring:
+      formation: Mt. Simon Sandstone
+      purpose: Extension monitoring (Maroa South)
+    well_type: monitoring
+
+  # ---------------------------------------------------------------------------
+  # INTEGRITY MONITORING — Seal & Caprock Surveillance
+  # NOTE: Depths corrected to 1524.0 m = 5,000 ft, the exact EPA Class VI AOR
+  #       threshold. Any CO2 detected above this depth triggers mandatory EPA
+  #       corrective action under 40 CFR Part 146.
+  # No IBDP short names for these wells — retain logical IDs as canonical.
+  # ---------------------------------------------------------------------------
+
+  MON-05:
+    # Unauthorized Migration Zone sentinel — Ironton-Galesville Formation
+    coordinates:
+      latitude: 39.889543
+      longitude: -88.876952
+      x_offset_m: 1400
+      y_offset_m: 1400
+    depths:
+      # 1524.0 m = 5,000 ft — EPA AOR corrective action trigger depth
+      monitoring_depth_m: 1524.0
+      total_depth_m: 1550.0
+    monitoring:
+      formation: Ironton-Galesville
+      purpose: Unauthorized zone fluid migration detection
+    well_type: monitoring
+
+  MON-06:
+    # Primary Caprock sentinel — Eau Claire Formation (the principal seal)
+    coordinates:
+      latitude: 39.864383
+      longitude: -88.909868
+      x_offset_m: -1400
+      y_offset_m: -1400
+    depths:
+      # 1524.0 m = 5,000 ft — EPA AOR corrective action trigger depth
+      monitoring_depth_m: 1524.0
+      total_depth_m: 1550.0
+    monitoring:
+      formation: Eau Claire Formation
+      purpose: Primary seal (caprock) integrity
+    well_type: monitoring
+
+  # ---------------------------------------------------------------------------
+  # SHALLOW AQUIFER PROTECTION — Mahomet Aquifer Sentinels
+  # NOTE: Depths corrected to 33.5 m (actual Mahomet Aquifer depth at Decatur;
+  #       ISGS Well Database). The Mahomet is the primary public drinking water
+  #       supply for Central Illinois. Any CO2 signal here is a regulatory emergency.
+  # No IBDP short names — retain logical IDs as canonical.
+  # ---------------------------------------------------------------------------
+
+  MON-07:
+    # Mahomet Aquifer Sentinel — NW quadrant
+    coordinates:
+      latitude: 39.883258
+      longitude: -88.901684
+      x_offset_m: -700
+      y_offset_m: 700
+    depths:
+      monitoring_depth_m: 33.5
+      total_depth_m: 110.0
+    monitoring:
+      formation: Glacial Drift (Mahomet Aquifer)
+      purpose: Public water supply protection
+    well_type: monitoring
+
+  MON-08:
+    # Mahomet Aquifer Sentinel — SE quadrant
+    coordinates:
+      latitude: 39.870668
+      longitude: -88.885136
+      x_offset_m: 700
+      y_offset_m: -700
+    depths:
+      monitoring_depth_m: 33.5
+      total_depth_m: 110.0
+    monitoring:
+      formation: Glacial Drift (Mahomet Aquifer)
+      purpose: Public water supply protection
+    well_type: monitoring
+
+  # ---------------------------------------------------------------------------
+  # GEOPHYSICAL BASELINE — Induced Seismicity Reference
+  # NOTE: Full-fiber deployment to Precambrian Basement (2240 m = full fiber length).
+  # ---------------------------------------------------------------------------
+
+  GM1:
+    # Legacy alias: MON-09 — Geophysical Monitoring Well 1 (seismic baseline)
+    alias: MON-09
+    coordinates:
+      latitude: 39.901908
+      longitude: -88.89341
+      x_offset_m: 0
+      y_offset_m: 5000
+    depths:
+      monitoring_depth_m: 2240.0
+      total_depth_m: 2250.0
+    monitoring:
+      formation: Precambrian Basement
+      purpose: Induced seismicity monitoring (regional baseline)
+    well_type: monitoring
+
+# =============================================================================
+# DAS SYSTEM — UNCHANGED from das_simulator_config.yaml
+# =============================================================================
+das_system:
+  channels: 160
+  fiber_length_m: 2240
+  ga_threshold_url: http://go-analyzer:5001/detection_threshold
+  minimum_source_strain: 0.005
+  sampling_rate_hz: 500
+
+# =============================================================================
+# ANOMALY MODELS — UNCHANGED from das_simulator_config.yaml
+# Physics parameters are validated and locked at V14.2.
+# =============================================================================
+anomaly_models:
+  microseismic_local:
+    burst_duration_s: 1.5
+    description: Near-field wellbore event - spherical wave
+    detection_category: fast
+    detection_method: fast_acoustic
+    intensity_default: 0.0
+    intensity_interpretation: seismic_magnitude
+    intensity_range:
+    - -2.0
+    - 2.5
+    intensity_units: Magnitude (M)
+    lifecycle: BURST
+    propagation_model: spherical_wave
+    type: acoustic-fast
+
+  microseismic_regional:
+    burst_duration_s: 2.0
+    description: Far-field seismic event - plane wave propagation
+    detection_category: fast
+    detection_method: fast_acoustic
+    intensity_default: 0.0
+    intensity_interpretation: seismic_magnitude
+    intensity_range:
+    - -2.0
+    - 2.5
+    intensity_units: Magnitude (M)
+    lifecycle: BURST
+    propagation_model: plane_wave
+    type: acoustic-fast
+
+  surface_casing_leak:
+    description: Surface/Wellhead Leak
+    detection_category: fast
+    detection_method: fast_acoustic
+    duration_m: 2
+    intensity_default: 1.0
+    intensity_interpretation: leak_rate
+    intensity_range:
+    - 0.5
+    - 5.0
+    intensity_units: kg/s
+    lifecycle: SUSTAINED
+    propagation_model: localized
+    type: acoustic-sustained
+    variability: 0.15
+
+  aquifer_breach:
+    description: Leak at Aquifer Depth
+    detection_category: fast
+    detection_method: fast_acoustic
+    duration_m: 2
+    intensity_default: 1.0
+    intensity_interpretation: leak_rate
+    intensity_range:
+    - 0.5
+    - 5.0
+    intensity_units: kg/s
+    lifecycle: SUSTAINED
+    propagation_model: localized
+    type: acoustic-sustained
+    variability: 0.15
+
+  packer_bypass:
+    description: Deep Packer Leak
+    detection_category: fast
+    detection_method: fast_acoustic
+    duration_m: 2
+    intensity_default: 1.0
+    intensity_interpretation: leak_rate
+    intensity_range:
+    - 0.5
+    - 5.0
+    intensity_units: kg/s
+    lifecycle: SUSTAINED
+    propagation_model: localized
+    type: acoustic-sustained
+    variability: 0.15
+
+# =============================================================================
+# RABBITMQ — UNCHANGED from das_simulator_config.yaml
+# =============================================================================
+rabbitmq_local:
+  enabled: true
+  exchanges:
+    control_events:
+      name: das.control.events
+      type: topic
+    strain_data:
+      name: das.strain.data
+      type: topic
+  host: rabbitmq.rabbitmq-system.svc.cluster.local
+  password: secure-password
+  port: 5672
+  username: das-processor
+
+rabbitmq_ml:
+  enabled: false
+  exchanges:
+    ml_data:
+      name: das.ml_training.data
+      type: topic
+  host: rabbitmq.rabbitmq-system.svc.cluster.local
+  password: secure-password
+  port: 5672
+  username: das-processor
+
+# =============================================================================
+# RESOLUTION PROFILES — UNCHANGED from das_simulator_config.yaml
+# =============================================================================
+resolution_profiles:
+  valve_closure:
+    curve: immediate
+    description: Emergency valve closure - immediate stop
+    duration_s: 30
+  natural_decay:
+    curve: exponential
+    description: Assisted natural dissipation
+    duration_s: 1800
+  cement_repair:
+    curve: exponential
+    description: Wellbore remediation - gradual resolution
+    duration_s: 43200
+  injection_reduction:
+    curve: stepped
+    description: Operational adjustment - staged reduction
+    duration_s: 86400

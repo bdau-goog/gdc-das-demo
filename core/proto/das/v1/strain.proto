@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package das.v1;
+
+option go_package = "github.com/bdau-goog/gdc-das-cs/proto/das/v1;dasv1";
+
+import "google/protobuf/timestamp.proto";
+
+// High-frequency strain data message (replaces JSON DASMessage)
+message StrainReading {
+  google.protobuf.Timestamp timestamp = 1;
+  string well_id = 2;
+  string well_type = 3;
+  string formation = 4;
+  repeated double strain_rate = 5;
+  string schema_version = 6;
+  repeated GroundTruth ground_truth = 7;
+}
+
+message GroundTruth {
+  string event_id = 1;
+  string detection_method = 2;
+  string type = 3;
+  string source_well = 4;
+  bool is_source_well = 5;
+  double horizontal_distance_m = 6;
+  string lifecycle = 7;
+}

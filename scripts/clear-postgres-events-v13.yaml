@@ -1,0 +1,88 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: clear-postgres-events-v13
+  namespace: gdc-das-dev
+spec:
+  template:
+    spec:
+      serviceAccountName: das-puller-sa
+      initContainers:
+      - name: cloud-sql-proxy
+        image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.15.2
+        args:
+          - "ceraweek-03363036-project-3:us-central1:das-hot-events-db"
+          - "--credentials-file=/secrets/cloudsql/key.json"
+          - "--health-check"
+          - "--http-address=0.0.0.0"
+          - "--http-port=9090"
+        restartPolicy: Always
+        securityContext:
+          runAsNonRoot: true
+        ports:
+        - containerPort: 5432
+          protocol: TCP
+        startupProbe:
+          httpGet:
+            path: /startup
+            port: 9090
+          initialDelaySeconds: 1
+          periodSeconds: 2
+          failureThreshold: 10
+          timeoutSeconds: 5
+        livenessProbe:
+          httpGet:
+            path: /liveness
+            port: 9090
+          initialDelaySeconds: 0
+          periodSeconds: 30
+          failureThreshold: 3
+          timeoutSeconds: 5
+        volumeMounts:
+        - name: cloudsql-sa-key
+          mountPath: /secrets/cloudsql
+          readOnly: true
+      containers:
+      - name: psql
+        image: postgres:14
+        command: ["/bin/sh", "-c"]
+        args:
+          - |
+            echo "Clearing event data from Postgres V13..."
+            PGPASSWORD="$(cat /secrets/db/password)" psql -h 127.0.0.1 -U postgres -d das_hot_store_v13 <<EOF
+            -- Clear event data (preserving ops data)
+            TRUNCATE TABLE hot_events CASCADE;
+            TRUNCATE TABLE anomaly_assessments CASCADE;
+            TRUNCATE TABLE current_metrics CASCADE;
+            TRUNCATE TABLE hot_snapshots CASCADE;
+            TRUNCATE TABLE hot_metrics CASCADE;
+
+            -- Verify clearing
+            SELECT 'hot_events' as table_name, COUNT(*) as row_count FROM hot_events
+            UNION ALL
+            SELECT 'anomaly_assessments', COUNT(*) FROM anomaly_assessments
+            UNION ALL
+            SELECT 'current_metrics', COUNT(*) FROM current_metrics
+            UNION ALL
+            SELECT 'hot_snapshots', COUNT(*) FROM hot_snapshots
+            UNION ALL
+            SELECT 'hot_metrics', COUNT(*) FROM hot_metrics
+            UNION ALL
+            SELECT 'well_definitions (PRESERVED)', COUNT(*) FROM well_definitions
+            UNION ALL
+            SELECT 'hot_injection_operations (PRESERVED)', COUNT(*) FROM hot_injection_operations;
+            EOF
+            echo "Event data cleared successfully!"
+        volumeMounts:
+        - name: db-credentials
+          mountPath: /secrets/db
+          readOnly: true
+      restartPolicy: Never
+      volumes:
+      - name: cloudsql-sa-key
+        secret:
+          secretName: das-store-key
+      - name: db-credentials
+        secret:
+          secretName: postgres-credentials
+  backoffLimit: 1

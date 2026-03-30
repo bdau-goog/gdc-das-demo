@@ -1,0 +1,62 @@
+# GKE HTTP(S) External Load Balancer (ALB)
+# Provisions a Google HTTP(S) External Application Load Balancer via the GKE Ingress controller.
+#
+# TO ADD A STATIC IP (do this before deploying to production):
+#   gcloud compute addresses create das-web-ui-ip --global --project das-demo-tf
+#   Then uncomment: kubernetes.io/ingress.global-static-ip-name: "das-web-ui-ip"
+#
+# TO ADD TLS + das.bdau.io:
+#   1. Point DNS A record: das.bdau.io → <ingress external IP>
+#   2. Create a ManagedCertificate resource (see below)
+#   3. Uncomment the cert annotation and host rule below
+#
+# ---
+# apiVersion: networking.gke.io/v1
+# kind: ManagedCertificate
+# metadata:
+#   name: das-web-ui-cert
+# spec:
+#   domains:
+#     - das.bdau.io
+# ---
+#
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: das-web-ui
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+    nginx.ingress.kubernetes.io/auth-type: basic
+    nginx.ingress.kubernetes.io/auth-secret: ui-basic-auth
+    nginx.ingress.kubernetes.io/auth-realm: "Authentication Required - GDC DAS Demo"
+    # Disable HSTS — this service runs HTTP-only. Without this, Nginx adds a
+    # Strict-Transport-Security header on any HTTPS hit (e.g. the fake cert),
+    # causing Chrome to permanently force HTTPS and refuse HTTP connections.
+    nginx.ingress.kubernetes.io/hsts: "false"
+    # Extend Nginx upstream read/send timeouts to 120s.
+    # gemini-2.5-flash is a thinking model — it consumes internal reasoning tokens
+    # before emitting the first SSE token. Default 60s was causing 502 errors on
+    # the first chat request after pod warmup.
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "120"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "120"
+    # Uncomment to bind a reserved static IP:
+    # kubernetes.io/ingress.global-static-ip-name: "das-web-ui-ip"
+    # Uncomment when ManagedCertificate is provisioned for das.bdau.io:
+    # networking.gke.io/managed-certificates: "das-web-ui-cert"
+    # Uncomment to enforce HTTPS-only after TLS is active:
+    # kubernetes.io/ingress.allow-http: "false"
+spec:
+  # Host is injected by scripts/inject-terraform-ips.sh from Terraform var das_web_ui_hostname.
+  # Default: das-ops.bdau.io — override in terraform.tfvars (das_web_ui_hostname = "...").
+  # Point DNS A record: <das_web_ui_hostname> → ui_ingress_ip (terraform output -raw ui_ingress_ip)
+  rules:
+  - host: das-ops.bdau.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: das-web-ui
+            port:
+              number: 80

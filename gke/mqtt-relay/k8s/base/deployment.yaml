@@ -1,0 +1,44 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mqtt-relay
+  labels:
+    app: mqtt-relay
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mqtt-relay
+  template:
+    metadata:
+      labels:
+        app: mqtt-relay
+    spec:
+      securityContext:
+        runAsUser: 1883
+        runAsGroup: 1883
+        fsGroup: 1883
+      containers:
+      - name: mosquitto
+        image: eclipse-mosquitto:2.0
+        ports:
+        - containerPort: 1883
+          name: mqtt-tcp
+        - containerPort: 8080
+          name: mqtt-iot
+        - containerPort: 443
+          name: mqtt-wss
+        volumeMounts:
+        - name: config
+          mountPath: /mosquitto/config/mosquitto.conf
+          subPath: mosquitto.conf
+        - name: certs
+          mountPath: /mosquitto/certs
+          readOnly: true
+      volumes:
+      - name: config
+        configMap:
+          name: mqtt-relay-config
+      - name: certs
+        secret:
+          secretName: mqtt-relay-tls

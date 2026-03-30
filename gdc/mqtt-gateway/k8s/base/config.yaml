@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: mosquitto-config
+data:
+  mosquitto.conf: |
+    persistence true
+    persistence_location /mosquitto/data/
+    log_dest stdout
+    
+    # Listen on all interfaces (Critical for K8s)
+    listener 1883 0.0.0.0
+
+    # Allow anonymous access for demo simplicity
+    allow_anonymous true

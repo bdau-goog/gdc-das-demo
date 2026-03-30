@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DAS Field Command Map</title>
+    
+    <!-- Fonts and Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #0b0c10;
+            color: #e0e0e0;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+
+        #map {
+            width: 100vw;
+            height: 100vh;
+            background-color: #0b0c10; /* Match dark theme if tiles load slow */
+        }
+
+        /* Command Center Header Overlay */
+        .header-overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: rgba(11, 12, 16, 0.85);
+            border: 1px solid rgba(50, 116, 217, 0.4);
+            border-radius: 8px;
+            padding: 15px 20px;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            pointer-events: none; /* Let clicks pass through to map */
+        }
+
+        .header-overlay h1 {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 700;
+            color: #ffffff;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+        }
+
+        .header-overlay h1::before {
+            content: "●";
+            color: #73bf69;
+            font-size: 14px;
+            margin-right: 10px;
+            animation: pulse-dot 2s infinite;
+        }
+
+        .header-overlay p {
+            margin: 5px 0 0 0;
+            font-size: 12px;
+            color: #a0a0a0;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Info Box */
+        .info-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: rgba(11, 12, 16, 0.85);
+            border: 1px solid rgba(50, 116, 217, 0.4);
+            color: #4db8ff;
+            border-radius: 50%;
+            width: 36px;
+            height: 36px;
+            font-size: 18px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            transition: all 0.2s ease;
+        }
+        .info-toggle:hover {
+            background: rgba(50, 116, 217, 0.2);
+            color: #ffffff;
+        }
+
+        .info-panel {
+            position: absolute;
+            top: 65px;
+            right: 20px;
+            width: 320px;
+            z-index: 1000;
+            background: rgba(11, 12, 16, 0.92);
+            border: 1px solid rgba(50, 116, 217, 0.4);
+            border-radius: 8px;
+            padding: 16px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.7);
+            color: #e0e0e0;
+            font-size: 13px;
+            line-height: 1.5;
+            display: none; /* Hidden by default */
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        .info-panel.show {
+            display: block;
+            opacity: 1;
+        }
+        .info-panel h2 {
+            margin: 0 0 10px 0;
+            font-size: 15px;
+            color: #ffffff;
+            border-bottom: 1px solid #22252b;
+            padding-bottom: 8px;
+        }
+        .info-panel strong {
+            color: #4db8ff;
+        }
+        .info-panel ul {
+            padding-left: 20px;
+            margin: 10px 0 0 0;
+        }
+        .info-panel li {
+            margin-bottom: 8px;
+        }
+
+        /* Custom Context Menu */
+        #context-menu {
+            display: none;
+            position: absolute;
+            z-index: 2000;
+            background: rgba(24, 27, 31, 0.95);
+            border: 1px solid #3274d9;
+            border-radius: 6px;
+            min-width: 280px;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.7);
+            backdrop-filter: blur(10px);
+            font-size: 13px;
+            overflow: hidden;
+        }
+
+        .menu-header {
+            background: #111217;
+            padding: 10px 15px;
+            border-bottom: 1px solid #22252b;
+            font-weight: 600;
+            color: #fff;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .menu-slider-container {
+            padding: 12px 15px;
+            background: rgba(11, 12, 16, 0.5);
+            border-bottom: 1px solid #22252b;
+        }
+        
+        .menu-slider-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 11px;
+            color: #aaa;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .menu-slider {
+            width: 100%;
+            accent-color: #3274d9;
+            cursor: pointer;
+        }
+
+        .menu-item {
+            padding: 10px 15px;
+            cursor: pointer;
+            color: #e0e0e0;
+            transition: background 0.2s;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .menu-item:hover {
+            background: rgba(50, 116, 217, 0.2);
+            color: #fff;
+        }
+        
+        .menu-item.danger:hover {
+            background: rgba(255, 85, 85, 0.2);
+        }
+
+        .menu-item-type {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: #888;
+        }
+
+        /* Notification Banner / Toast */
+        #notification-banner {
+            position: absolute;
+            bottom: -200px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 3000;
+            background: rgba(11, 12, 16, 0.95);
+            border-left: 4px solid #73bf69;
+            border-top: 1px solid #22252b;
+            border-right: 1px solid #22252b;
+            border-bottom: 1px solid #22252b;
+            border-radius: 6px;
+            padding: 15px 25px;
+            box-shadow: 0 -5px 25px rgba(0,0,0,0.6);
+            backdrop-filter: blur(10px);
+            width: 80%;
+            max-width: 600px;
+            transition: bottom 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            display: flex;
+            flex-direction: column;
+        }
+
+        #notification-banner.show {
+            bottom: 30px;
+        }
+
+        .notif-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .notif-title {
+            color: #73bf69;
+            font-weight: 700;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .notif-timer {
+            color: #a0a0a0;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+        }
+
+        .notif-payload {
+            background: #000;
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid #22252b;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 12px;
+            color: #32dc78;
+            margin: 0;
+            overflow-x: auto;
+        }
+
+        /* Animations */
+        @keyframes pulse-dot {
+            0% { opacity: 1; }
+            50% { opacity: 0.3; }
+            100% { opacity: 1; }
+        }
+
+        /* Map Marker Pulsing Ring Overlay */
+        .ring-pulse-container {
+            position: relative;
+        }
+        .ring-pulse {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 2px solid #ff5555;
+            opacity: 0;
+            animation: map-pulse 1.5s ease-out;
+            pointer-events: none;
+        }
+        @keyframes map-pulse {
+            0% { width: 10px; height: 10px; opacity: 1; border-width: 3px; }
+            100% { width: 150px; height: 150px; opacity: 0; border-width: 0px; }
+        }
+
+        /* Google Maps InfoWindow Overrides */
+        .gm-style-iw-c {
+            background-color: rgba(24, 27, 31, 0.95) !important;
+            border: 1px solid #3274d9 !important;
+            border-radius: 6px !important;
+            color: #fff !important;
+            font-family: 'Inter', sans-serif !important;
+            padding: 0 !important;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.7) !important;
+            max-width: 250px !important;
+            max-height: none !important;
+        }
+        .gm-style-iw-d {
+            overflow: hidden !important;
+        }
+        /* The container holding the content */
+        .gm-style-iw-c > div {
+            overflow: hidden !important;
+            max-height: none !important;
+        }
+        /* The tail pointer */
+        .gm-style-iw-t::after {
+            background-color: rgba(24, 27, 31, 0.95) !important;
+            border-bottom: 1px solid #3274d9 !important;
+            border-right: 1px solid #3274d9 !important;
+            box-shadow: 2px 2px 4px rgba(0,0,0,0.4) !important;
+            z-index: 1 !important;
+        }
+        /* Hide the default close 'X' button container and all its children */
+        .gm-ui-hover-effect, 
+        .gm-ui-hover-effect * {
+            display: none !important; 
+        }
+        /* Remove ugly white background bleeding from inner divs in newer API versions */
+        .gm-style-iw-ch, .gm-style-iw-chr {
+            background-color: transparent !important;
+        }
+        .custom-tooltip {
+            padding: 10px 14px;
+            overflow: hidden;
+            display: block;
+        }
+        /* Custom Marker Labels */
+        .custom-marker-label {
+            color: inherit;
+            opacity: 0.8;
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+            text-shadow: 1px 1px 2px #000;
+            white-space: nowrap;
+            transform: translate(0, -22px); /* Push up above the marker */
+            pointer-events: none;
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <div class="header-overlay">
+        <h1>Maroa Expansion Field (Decatur, IL)</h1>
+        <p id="system-status">System: ONLINE | Awaiting Input...</p>
+    </div>
+
+    <!-- Info Box Toggle & Panel -->
+    <div class="info-toggle" id="info-btn" onclick="toggleInfoPanel()" title="About this Field">ℹ</div>
+    <div class="info-panel" id="info-panel">
+        <h2>About the Maroa Expansion Field</h2>
+        <p>This simulation is modeled after the geology of the <strong>Illinois Basin-Decatur Project (IBDP)</strong>, one of the first successful large-scale Carbon Capture and Storage (CCS) facilities.</p>
+        <ul>
+            <li><strong>Geology:</strong> CO₂ is permanently sequestered deep underground in the porous <strong>Mt. Simon Sandstone</strong> reservoir (~2,150m deep).</li>
+            <li><strong>Containment:</strong> The reservoir is securely capped by the impermeable <strong>Eau Claire</strong> and <strong>Maquoketa Shale</strong> formations to prevent upward migration.</li>
+            <li><strong>Protection:</strong> Strict monitoring ensures the CO₂ remains far below the <strong>Mahomet Aquifer</strong>, a critical shallow freshwater source for the region.</li>
+            <li><strong>DAS Monitoring:</strong> Advanced Distributed Acoustic Sensing (DAS) fiber-optic cables are deployed along the wellbores. These act as thousands of continuous microphones, providing real-time microseismic monitoring and wellbore integrity tracking.</li>
+        </ul>
+    </div>
+
+    <!-- The Map -->
+    <div id="map"></div>
+
+    <!-- Context Menu (Hidden by default) -->
+    <div id="context-menu">
+        <div class="menu-header">
+            <span id="menu-well-id">WELL_ID</span>
+            <span class="menu-item-type" id="menu-well-type">Type</span>
+        </div>
+        <div class="menu-slider-container" id="menu-slider-section">
+            <div class="menu-slider-header">
+                <span>Event Intensity</span>
+                <span id="menu-intensity-val" style="color:#32dc78; font-weight:bold; font-family:monospace;">2.5</span>
+            </div>
+            <input type="range" id="menu-intensity" class="menu-slider" min="1.0" max="5.0" step="0.1" value="2.5" oninput="document.getElementById('menu-intensity-val').innerText = this.value">
+        </div>
+        <div id="menu-options">
+            <!-- Populated dynamically via JS -->
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="notification-banner">
+        <div class="notif-header">
+            <div class="notif-title">
+                <span id="notif-icon">✅</span> MQTT Payload Dispatched
+            </div>
+            <div class="notif-timer" id="notif-countdown">01:00</div>
+        </div>
+        <pre class="notif-payload" id="notif-json"></pre>
+    </div>
+
+    <script>
+        // --- 1. Initialize Map ---
+        let map;
+        async function initMap() {
+            const { Map } = await google.maps.importLibrary("maps");
+            // Dark mode style array
+            const darkStyle = [
+                { elementType: 'geometry', stylers: [{ color: '#181b1f' }] },
+                { elementType: 'labels.text.stroke', stylers: [{ color: '#22252b' }] },
+                { elementType: 'labels.text.fill', stylers: [{ color: '#746855' }] },
+                {
+                    featureType: 'administrative.locality',
+                    elementType: 'labels.text.fill',
+                    stylers: [{ color: '#888888' }]
+                },
+                {
+                    featureType: 'poi',
+                    stylers: [{ visibility: 'off' }]
+                },
+                {
+                    featureType: 'transit',
+                    stylers: [{ visibility: 'off' }]
+                },
+                {
+                    featureType: 'road',
+                    elementType: 'labels.icon',
+                    stylers: [{ visibility: 'off' }]
+                },
+                {
+                    featureType: 'road',
+                    elementType: 'labels.text.fill',
+                    stylers: [{ color: '#4a535c' }]
+                },
+                {
+                    featureType: 'road',
+                    elementType: 'geometry',
+                    stylers: [{ color: '#2e333a' }]
+                },
+                {
+                    featureType: 'road',
+                    elementType: 'geometry.stroke',
+                    stylers: [{ color: '#181b1f' }]
+                },
+                {
+                    featureType: 'road.highway',
+                    elementType: 'geometry',
+                    stylers: [{ color: '#4a535c' }]
+                },
+                {
+                    featureType: 'road.highway',
+                    elementType: 'geometry.stroke',
+                    stylers: [{ color: '#181b1f' }]
+                },
+                {
+                    featureType: 'water',
+                    elementType: 'geometry',
+                    stylers: [{ color: '#0b0c10' }]
+                },
+                {
+                    featureType: 'water',
+                    elementType: 'labels.text.fill',
+                    stylers: [{ color: '#515c6d' }]
+                },
+                {
+                    featureType: 'water',
+                    elementType: 'labels.text.stroke',
+                    stylers: [{ color: '#181b1f' }]
+                }
+            ];
+
+            map = new Map(document.getElementById('map'), {
+                center: { lat: 39.8769, lng: -88.8934 },
+                zoom: 14,
+                styles: darkStyle,
+                disableDefaultUI: true,
+                zoomControl: true,
+                zoomControlOptions: {
+                    position: google.maps.ControlPosition.RIGHT_BOTTOM
+                },
+                mapTypeId: 'roadmap'
+            });
+
+            // Map right-click listener (regional event)
+            map.addListener('rightclick', (e) => {
+                showContextMenu(e.pixel.x, e.pixel.y, {
+                    well_id: 'FIELD',
+                    well_type: 'field',
+                    location: {lat: e.latLng.lat(), lon: e.latLng.lng()}
+                });
+            });
+
+            // Click to hide menu
+            map.addListener('click', () => {
+                document.getElementById('context-menu').style.display = 'none';
+            });
+            
+            loadWells();
+            loadActiveEvents();
+            setInterval(loadActiveEvents, 3000); // Poll every 3s
+        }
+
+        // --- 2. State & Data ---
+        let wells = [];
+        let mapMarkers = {}; // well_id -> { marker: google.maps.Marker, infoWindow: google.maps.InfoWindow }
+        let activeWells = new Set(); // Set of well_ids with active/resolving events
+        let currentTargetWell = null;
+        let notifTimeout = null;
+        let countdownInterval = null;
+        let activeInfoWindow = null;
+
+        // --- 3. Load Wells ---
+        async function loadWells() {
+            try {
+                const res = await fetch('/api/wells');
+                const data = await res.json();
+                wells = data.wells || [];
+                renderWells();
+            } catch (e) {
+                console.error("Failed to load wells", e);
+                document.getElementById('system-status').innerText = "System: ERROR | Failed to load field definitions.";
+                document.getElementById('system-status').style.color = "#ff5555";
+            }
+        }
+
+        function renderWells() {
+            // Clear existing markers
+            Object.values(mapMarkers).forEach(m => {
+                if (m.marker) m.marker.setMap(null);
+                if (m.labelMarker) m.labelMarker.setMap(null);
+            });
+            mapMarkers = {};
+
+            wells.forEach(well => {
+                if (!well.location || !well.location.lat || !well.location.lon) return;
+
+                const isInj = well.well_type === 'injection';
+                const isActive = activeWells.has(well.well_id);
+                
+                let color = isInj ? '#00ffff' : '#32dc78';
+                let fillColor = isInj ? 'rgba(0, 255, 255, 0.4)' : 'rgba(50, 220, 120, 0.4)';
+                
+                if (isActive) {
+                    color = '#f2cc0c'; 
+                    fillColor = 'rgba(242, 204, 12, 0.5)';
+                }
+                
+                const position = { lat: well.location.lat, lng: well.location.lon };
+
+                const svgMarker = {
+                    path: google.maps.SymbolPath.CIRCLE,
+                    fillColor: fillColor,
+                    fillOpacity: 1,
+                    strokeWeight: 2,
+                    strokeColor: color,
+                    scale: isInj ? 10.4 : 7.8
+                };
+
+                const marker = new google.maps.Marker({
+                    position: position,
+                    map: map,
+                    icon: svgMarker
+                });
+
+                // Create a separate transparent marker just for the text label to offset it cleanly
+                const labelMarker = new google.maps.Marker({
+                    position: position,
+                    map: map,
+                    icon: {
+                        path: google.maps.SymbolPath.CIRCLE,
+                        scale: 0, // Invisible
+                    },
+                    label: {
+                        text: well.well_id,
+                        className: 'custom-marker-label',
+                        color: color
+                    },
+                    clickable: false
+                });
+
+                // Tooltip InfoWindow
+                const depth = well.zones?.monitoring_depth_m || "Unknown";
+                let activeStatusHtml = isActive ? `<div style="color:#f2cc0c; font-weight:bold; margin-top:4px;">STATUS: ACTIVE EVENT</div>` : "";
+                
+                const ttContent = `
+                    <div class="custom-tooltip">
+                        <div style="font-weight:bold; font-size:14px; margin-bottom:4px; color:${color};">${well.well_id}</div>
+                        <div style="color:#aaa; font-size:11px; font-family:monospace;">
+                            Type: ${well.well_type.toUpperCase()}<br>
+                            Depth: ${depth}m
+                        </div>
+                        ${activeStatusHtml}
+                        <div style="margin-top:6px; font-size:10px; color:#888;">(Right-Click for menu)</div>
+                    </div>
+                `;
+
+                const infoWindow = new google.maps.InfoWindow({
+                    content: ttContent,
+                    disableAutoPan: true
+                });
+
+                marker.addListener('mouseover', () => {
+                    if (activeInfoWindow) activeInfoWindow.close();
+                    infoWindow.open(map, marker);
+                    activeInfoWindow = infoWindow;
+                });
+                
+                marker.addListener('mouseout', () => {
+                    infoWindow.close();
+                });
+
+                // Context Menu
+                marker.addListener('rightclick', (e) => {
+                    let x = e.domEvent.pageX;
+                    let y = e.domEvent.pageY;
+                    showContextMenu(x, y, well);
+                });
+
+                mapMarkers[well.well_id] = { marker: marker, labelMarker: labelMarker, well_data: well };
+            });
+        }
+
+        // --- 4. Context Menu UI ---
+        function showContextMenu(x, y, well) {
+            currentTargetWell = well;
+            const menu = document.getElementById('context-menu');
+            const optionsContainer = document.getElementById('menu-options');
+            
+            document.getElementById('menu-well-id').innerText = well.well_id;
+            document.getElementById('menu-well-type').innerText = well.well_type.toUpperCase();
+
+            optionsContainer.innerHTML = '';
+
+            // Helper to add menu items
+            const addItem = (label, typeClass, eventType, isDanger=false) => {
+                const div = document.createElement('div');
+                div.className = `menu-item ${isDanger ? 'danger' : ''}`;
+                div.innerHTML = `<span>${label}</span> <span class="menu-item-type">${typeClass}</span>`;
+                div.onclick = () => injectEvent(eventType, well);
+                optionsContainer.appendChild(div);
+            };
+
+            const isActive = activeWells.has(well.well_id);
+            const sliderSection = document.getElementById('menu-slider-section');
+
+            if (isActive) {
+                // EXCLUSIVE MODE: Well is active, hide slider and ONLY show resolution controls
+                sliderSection.style.display = 'none';
+                
+                if (well.well_type === 'injection') {
+                    addItem('Resolve Leak (MQTT)', 'Control', 'resolve_event', true);
+                }
+                addItem('Dismiss Event (Database)', 'Control', 'dismiss_event');
+                
+            } else {
+                // NORMAL MODE: Well is clear, show slider and injection options
+                sliderSection.style.display = 'block';
+                
+                if (well.well_type === 'field') {
+                    addItem('Regional Microseismic', 'Tectonic', 'microseismic_regional');
+                } 
+                else if (well.well_type === 'injection') {
+                    addItem('Local Microseismic', 'Acoustic', 'microseismic_local');
+                    addItem('Surface Casing Leak', 'Integrity', 'surface_casing_leak', true);
+                    addItem('Aquifer Breach', 'Integrity', 'aquifer_breach', true);
+                    addItem('Packer Bypass', 'Integrity', 'packer_bypass', true);
+                } 
+                else if (well.well_type === 'monitoring') {
+                    addItem('Local Microseismic', 'Acoustic', 'microseismic_local');
+                }
+            }
+
+            // Position and show menu
+            menu.style.display = 'block';
+            
+            // Adjust if too close to right/bottom edge
+            const menuWidth = 220;
+            const menuHeight = menu.offsetHeight;
+            const winWidth = window.innerWidth;
+            const winHeight = window.innerHeight;
+
+            if (x + menuWidth > winWidth) x = winWidth - menuWidth - 10;
+            if (y + menuHeight > winHeight) y = winHeight - menuHeight - 10;
+
+            menu.style.left = `${x}px`;
+            menu.style.top = `${y}px`;
+        }
+
+        // --- 5. Trigger Logic ---
+        async function injectEvent(eventType, well) {
+            // Hide menu
+            document.getElementById('context-menu').style.display = 'none';
+            
+            // Special handling for Dismissing an event in Postgres directly (like mqtt-ui)
+            if (eventType === 'dismiss_event') {
+                try {
+                    const res = await fetch('/api/dismiss_well_event', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({ well_id: well.well_id })
+                    });
+                    const data = await res.json();
+                    if (res.ok) {
+                        showNotification(true, { message: `Dismissed event on ${well.well_id}` });
+                        loadActiveEvents(); // refresh map state
+                    } else {
+                        showNotification(false, { error: data.error });
+                    }
+                } catch (e) {
+                    showNotification(false, { error: e.message });
+                }
+                return;
+            }
+
+            // Visual pulse on the map (Google Maps implementation using a growing Circle)
+            if (well.well_id !== 'FIELD' && mapMarkers[well.well_id]) {
+                const position = { lat: well.location.lat, lng: well.location.lon };
+                const pulseCircle = new google.maps.Circle({
+                    strokeColor: "#ff5555",
+                    strokeOpacity: 1.0,
+                    strokeWeight: 3,
+                    fillColor: "#ff5555",
+                    fillOpacity: 0.0,
+                    map: map,
+                    center: position,
+                    radius: 10,
+                    clickable: false
+                });
+                
+                let radius = 10;
+                let opacity = 1.0;
+                const animInterval = setInterval(() => {
+                    radius += 10;
+                    opacity -= 0.05;
+                    pulseCircle.setRadius(radius);
+                    pulseCircle.setOptions({ strokeOpacity: opacity });
+                    if (opacity <= 0) {
+                        clearInterval(animInterval);
+                        pulseCircle.setMap(null);
+                    }
+                }, 50);
+            }
+
+            // Grab intensity from the interactive slider
+            const selectedIntensity = parseFloat(document.getElementById('menu-intensity').value) || 2.5;
+
+            // Payload defaults
+            const payload = {
+                well_id: well.well_id,
+                anomaly_type: eventType,
+                intensity: selectedIntensity,
+                duration_m: 1 // 1 minute fixed requirement
+            };
+
+            try {
+                const res = await fetch('/api/trigger', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                
+                if (res.ok) {
+                    showNotification(true, data.payload);
+                } else {
+                    showNotification(false, { error: data.message });
+                }
+            } catch (e) {
+                showNotification(false, { error: e.message });
+            }
+        }
+
+        // --- 6. Visual Toast (1 Minute Display) ---
+        function showNotification(success, payloadData) {
+            const banner = document.getElementById('notification-banner');
+            const title = document.querySelector('.notif-title');
+            const timerText = document.getElementById('notif-countdown');
+            const jsonText = document.getElementById('notif-json');
+
+            // Reset state
+            clearTimeout(notifTimeout);
+            clearInterval(countdownInterval);
+
+            if (success) {
+                banner.style.borderLeftColor = '#73bf69';
+                title.innerHTML = '<span id="notif-icon">✅</span> MQTT Payload Dispatched';
+                title.style.color = '#73bf69';
+                jsonText.style.color = '#32dc78';
+                jsonText.textContent = JSON.stringify(payloadData, null, 2);
+            } else {
+                banner.style.borderLeftColor = '#ff5555';
+                title.innerHTML = '<span id="notif-icon">❌</span> Trigger Failed';
+                title.style.color = '#ff5555';
+                jsonText.style.color = '#ff5555';
+                jsonText.textContent = JSON.stringify(payloadData, null, 2);
+            }
+
+            banner.classList.add('show');
+
+            // Clean UX: Keep toast visible for exactly 5 seconds regardless of event duration
+            let secondsLeft = 5;
+            
+            const updateTimer = () => {
+                timerText.innerText = `00:0${secondsLeft}`;
+                if (secondsLeft <= 0) {
+                    clearInterval(countdownInterval);
+                    banner.classList.remove('show');
+                }
+                secondsLeft--;
+            };
+
+            updateTimer(); // Initial call
+            countdownInterval = setInterval(updateTimer, 1000);
+        }
+
+        
+        // --- 7. Info Panel Toggle ---
+        function toggleInfoPanel() {
+            const panel = document.getElementById('info-panel');
+            if (panel.classList.contains('show')) {
+                panel.classList.remove('show');
+                setTimeout(() => panel.style.display = 'none', 300); // Wait for fade out
+            } else {
+                panel.style.display = 'block';
+                // Small timeout to allow display:block to apply before changing opacity
+                setTimeout(() => panel.classList.add('show'), 10);
+            }
+        }
+
+        // --- 8. Polling for Active Events (to turn wells Orange) ---
+        async function loadActiveEvents() {
+            try {
+                const res = await fetch('/api/active_events');
+                if (!res.ok) return;
+                const events = await res.json();
+                
+                // Track current active well IDs
+                const currentActives = new Set();
+                events.forEach(e => {
+                    if (['ACTIVE', 'RESOLVING'].includes(e.status) && e.source_well_id) {
+                        currentActives.add(e.source_well_id);
+                    }
+                });
+                
+                // Check if the state has changed to trigger a re-render
+                let changed = false;
+                if (currentActives.size !== activeWells.size) changed = true;
+                else {
+                    for (let item of currentActives) {
+                        if (!activeWells.has(item)) { changed = true; break; }
+                    }
+                }
+                
+                if (changed && wells.length > 0) {
+                    activeWells = currentActives;
+                    renderWells();
+                }
+            } catch (e) {
+                console.error("Failed to poll active events", e);
+            }
+        }
+
+        // Boot is now handled by the async callback in the script tag below
+    </script>
+
+    <!-- Google Maps JS API (Modern Async Loader) -->
+    <script>(g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({key: "AIzaSyAZE7HDpIJpF2Yp2dCQcr5E_jZ6ud47X9o", v: "weekly"});</script>
+    <script>
+        window.addEventListener('load', initMap);
+    </script>
+</body>
+</html>

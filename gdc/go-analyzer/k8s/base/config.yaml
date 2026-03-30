@@ -1,0 +1,136 @@
+# ============================================================================
+# Go Analyzer Configuration - ML Sidecar Architecture v11
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# RabbitMQ Connection
+# ----------------------------------------------------------------------------
+# NOTE: This base config is always replaced by the overlay (behavior: replace).
+# Values here are structural placeholders only — they never reach a running pod.
+# RabbitMQ credentials are injected at pod startup by the config-init initContainer
+# using __RABBITMQ_USER__ / __RABBITMQ_PASS__ placeholders in the overlay config.
+rabbitmq_host: rabbitmq
+rabbitmq_port: 5672
+rabbitmq_user: "__RABBITMQ_USER__"
+rabbitmq_pass: "__RABBITMQ_PASS__"
+rabbitmq_queue: streaming-analyzer-queue
+rabbitmq_exchange: das.strain.data
+rabbitmq_routing_key: "strain.#"
+rabbitmq_heartbeat: 300
+rabbitmq_prefetch_count: 50
+
+# Output Queue for Assessment Requests (Hot Path)
+# rabbitmq_assessment_exchange: das.assessment.requests
+# rabbitmq_assessment_queue: assessment-requests-queue
+# rabbitmq_assessment_routing_key: "assessment.#"
+
+# ----------------------------------------------------------------------------
+# gRPC Connection (Hot Path to Cloud)
+# ----------------------------------------------------------------------------
+grpc_server_addr: gemini-assessor:50051
+
+# ----------------------------------------------------------------------------
+# BigQuery Configuration (GCP) - v11 Master-Detail Architecture
+# ----------------------------------------------------------------------------
+bq_project_id: ceraweek-03363036-project-3
+bq_dataset: carbon_sequestration
+
+# v11 Master-Detail Tables
+bq_events_master_table: events_master
+bq_event_detections_table: event_detections
+bq_event_updates_table: event_updates
+bq_ml_training_table: ml_training_data
+
+# Legacy table (kept for backwards compatibility, not actively used in v11)
+bq_anomaly_events_table: anomaly_events
+
+# Supporting tables
+bq_well_performance_table: well_performance_timeseries
+bq_snapshots_table: das_sparse_snapshots
+bq_propagation_table: event_propagation
+
+# Batch write intervals (seconds)
+flush_interval_anomaly: 1
+flush_interval_performance: 120
+flush_interval_snapshots: 30
+flush_interval_propagation: 1
+
+# ----------------------------------------------------------------------------
+# ML Service Configuration (Python Sidecar)
+# ----------------------------------------------------------------------------
+ml_enabled: true
+ml_service_url: http://localhost:8080
+ml_batch_size: 20
+ml_batch_timeout_ms: 100
+ml_confidence_threshold: 0.5
+
+# ----------------------------------------------------------------------------
+# API Configuration
+# ----------------------------------------------------------------------------
+api_port: 5001
+
+# ----------------------------------------------------------------------------
+# Fast Anomaly Detection (Threshold-based)
+# ----------------------------------------------------------------------------
+fast_enabled: true
+fast_window_seconds: 10
+fast_sensitivity: 3.0
+fast_minimum_threshold: 0.003
+fast_baseline_percentile: 50
+fast_baseline_exclusion_seconds: 3
+
+# ----------------------------------------------------------------------------
+# Slow Anomaly Detection (Threshold-based)
+# ----------------------------------------------------------------------------
+slow_enabled: true
+slow_short_window_minutes: 10
+slow_long_window_minutes: 120
+slow_sensitivity: 1.2
+
+# ----------------------------------------------------------------------------
+# Spatial Tracking
+# ----------------------------------------------------------------------------
+fiber_length_m: 2000
+affected_depth_threshold: 0.3
+glacial_base_m: 300
+maquoketa_base_m: 1200
+
+# ----------------------------------------------------------------------------
+# Data Compression & Sampling
+# ----------------------------------------------------------------------------
+sparse_snapshot_interval: 10
+trend_summary_interval: 60
+
+# ----------------------------------------------------------------------------
+# Event Lifecycle (v11 Master-Detail)
+# ----------------------------------------------------------------------------
+event_periodic_write_interval: 10
+event_resolution_timeout_sec: 3   # Aggressive resolution for demo
+event_durations:
+  microseismic_local: 3
+  microseismic_regional: 3
+  surface_casing_leak: 3600
+  aquifer_breach: 3600
+  packer_bypass: 3600
+  normal_operations: 1
+
+# Hysteresis configuration
+hysteresis_enabled: true
+hysteresis_samples_sustained: 50
+hysteresis_samples_burst: 1
+
+# ----------------------------------------------------------------------------
+# Logging Configuration
+# ----------------------------------------------------------------------------
+log_level: INFO
+log_detected_events: true
+log_status_reports: true
+log_validated_events: true
+log_sa_only_events: true
+
+# ----------------------------------------------------------------------------
+# Performance Tuning
+# ----------------------------------------------------------------------------
+max_buffer_size: 10000
+worker_pool_size: 100
+batch_write_size: 1

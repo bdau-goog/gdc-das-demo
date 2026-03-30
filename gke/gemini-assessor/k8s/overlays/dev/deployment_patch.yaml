@@ -1,0 +1,36 @@
+# ⚠️  ORPHANED PATCH — NOT CURRENTLY APPLIED
+# This file is NOT referenced in overlays/dev/kustomization.yaml and is therefore
+# never applied by kubectl apply -k. It was written during the no-build prototype phase
+# (running gemini_assessor_continuous.py as a ConfigMap-injected script) but the service
+# has since been Dockerized. The image (gemini-assessor:v1.9) includes the script directly.
+#
+# To re-enable: add the following to overlays/dev/kustomization.yaml:
+#   patches:
+#   - path: deployment_patch.yaml
+# NOTE: Requires a 'gemini-assessor-script' ConfigMap to also be added, which does not
+# currently exist. Do NOT enable without verifying the Docker image no longer includes
+# the script — enabling this while the image also runs it will cause double execution.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gemini-assessor
+  namespace: gdc-das-dev
+spec:
+  template:
+    spec:
+      containers:
+      - name: gemini-assessor
+        command: ["/bin/sh", "-c"]
+        args:
+          - |
+            pip install --no-cache-dir google-cloud-aiplatform>=1.38.0 --target /tmp/site-packages
+            export PYTHONPATH=/tmp/site-packages:$PYTHONPATH
+            python /app/gemini_assessor_continuous.py
+        volumeMounts:
+        - name: script-volume
+          mountPath: /app/gemini_assessor_continuous.py
+          subPath: gemini_assessor_continuous.py
+      volumes:
+      - name: script-volume
+        configMap:
+          name: gemini-assessor-script

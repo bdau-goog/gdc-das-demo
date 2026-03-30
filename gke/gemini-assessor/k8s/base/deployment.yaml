@@ -1,0 +1,115 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gemini-assessor
+  labels:
+    app: gemini-assessor
+    component: llm-assessment
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gemini-assessor
+  template:
+    metadata:
+      labels:
+        app: gemini-assessor
+    spec:
+      serviceAccountName: das-puller-sa
+      
+      initContainers:
+      - name: cloud-sql-proxy
+        image: gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.15.2
+        imagePullPolicy: IfNotPresent
+        restartPolicy: Always
+        args:
+          - "--structured-logs"
+          - "--port=5432"
+          - "das-demo-tf:us-central1:das-hot-events-db"
+          - "--credentials-file=/etc/cloudsql/key.json"
+          - "--health-check"
+          - "--http-address=0.0.0.0"
+          - "--http-port=9090"
+        startupProbe:
+          httpGet:
+            path: /startup
+            port: 9090
+          initialDelaySeconds: 1
+          periodSeconds: 1
+          failureThreshold: 30
+        securityContext:
+          runAsNonRoot: true
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "512Mi"
+            cpu: "200m"
+        volumeMounts:
+          - name: cloudsql-key-volume
+            mountPath: /etc/cloudsql
+            readOnly: true
+
+      containers:
+      - name: gemini-assessor
+        image: us-central1-docker.pkg.dev/das-demo-tf/gdc-das/gemini-assessor
+        imagePullPolicy: Always
+        
+        env:
+        - name: ASSESSOR_CONFIG
+          value: "/config/config.yaml"
+        - name: GOOGLE_APPLICATION_CREDENTIALS
+          value: "/secrets/gcp/key.json"
+        - name: AUTH_TOKEN
+          valueFrom:
+            secretKeyRef:
+              name: das-security-token
+              key: token
+        - name: POSTGRES_HOST
+          value: "127.0.0.1"
+        - name: POSTGRES_DB
+          value: "das_hot_store_v13"
+        - name: POSTGRES_USER
+          valueFrom:
+            secretKeyRef:
+              name: postgres-credentials
+              key: username
+        - name: POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: postgres-credentials
+              key: password
+        
+        ports:
+        - containerPort: 50051
+          name: grpc
+        - containerPort: 8080
+          name: http
+
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "512Mi"
+          limits:
+            cpu: "1000m"
+            memory: "1Gi"
+        
+        volumeMounts:
+        - name: config-volume
+          mountPath: /config
+          readOnly: true
+        - name: gcp-key
+          mountPath: /secrets/gcp
+          readOnly: true
+      
+      volumes:
+      - name: config-volume
+        configMap:
+          name: gemini-assessor-config
+      - name: gcp-key
+        secret:
+          secretName: das-assessor-key
+      - name: cloudsql-key-volume
+        secret:
+          secretName: das-viewer-key

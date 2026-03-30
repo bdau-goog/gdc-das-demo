@@ -1,0 +1,84 @@
+# ============================================================================
+# Gemini Assessor Configuration v11
+# ============================================================================
+
+# ----------------------------------------------------------------------------
+# GCP Configuration
+# ----------------------------------------------------------------------------
+gcp:
+  project_id: "das-demo-tf"
+  location: "us-central1"
+  
+bigquery:
+  dataset: "carbon_sequestration"
+  tables:
+    events_master: "events_master"
+    event_detections: "event_detections"
+    assessments: "anomaly_assessments"
+
+# ----------------------------------------------------------------------------
+# Gemini Model Configuration
+# ----------------------------------------------------------------------------
+gemini:
+  model: "gemini-2.5-flash"
+  temperature: 0.3
+  max_output_tokens: 2000
+  top_p: 0.95
+  top_k: 40
+
+# ----------------------------------------------------------------------------
+# Assessment Processing
+# ----------------------------------------------------------------------------
+processing:
+  max_events_per_run: 50
+  run_interval_seconds: 5    # Tuned for Demo: 5s polling
+  lookback_hours: 24
+  retry_pause_seconds: 0.5
+  
+logging:
+  level: "INFO"
+
+# ----------------------------------------------------------------------------
+# Event Type Contexts (for prompt enrichment)
+# ----------------------------------------------------------------------------
+event_contexts:
+  surface_casing_leak:
+    category: "Safety Critical"
+    severity: "CRITICAL"
+    typical_duration: "Minutes"
+    business_impact: "IMMEDIATE SHUTDOWN REQUIRED. Personnel safety hazard. Visible surface release."
+
+  aquifer_breach:
+    category: "Environmental Risk"
+    severity: "CRITICAL"
+    typical_duration: "Hours"
+    business_impact: "Groundwater contamination risk. Regulatory violation (EPA Class VI). Immediate remediation required."
+
+  packer_bypass:
+    category: "Injection Integrity"
+    severity: "HIGH"
+    typical_duration: "Hours"
+    business_impact: "Injection efficiency loss. Seal compromise risk. Requires logging/workover."
+
+    category: "Seismic Activity"
+    severity: "MEDIUM"
+    typical_duration: "Minutes to Hours"
+    business_impact: "Potential fracture propagation or fault activation. Observe closely."
+    
+  microseismic_regional:
+    category: "Seismic Activity"
+    severity: "LOW"
+    typical_duration: "Seconds to minutes"
+    business_impact: "Standard monitoring, no operational impact expected"
+    
+  microseismic_local:
+    category: "Seismic Activity"
+    severity: "MEDIUM"
+    typical_duration: "Seconds"
+    business_impact: "Wellbore stress monitoring, possible injection rate adjustment"
+
+# ----------------------------------------------------------------------------
+# Assessment Prompt Templates (V3 - Single Paragraph UI)
+# ----------------------------------------------------------------------------
+# Prompts are now strictly hardcoded in gemini_assessor_poller.py 
+# to enforce the single-paragraph formatting required for the CERAWeek demo.

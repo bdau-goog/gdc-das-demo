@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: gemini-assessor-external
+  namespace: gdc-das-dev
+  labels:
+    app: gemini-assessor
+spec:
+  type: LoadBalancer
+  loadBalancerIP: 34.66.158.175
+  selector:
+    app: gemini-assessor
+  ports:
+    - protocol: TCP
+      port: 50051
+      targetPort: 50051
+      name: grpc

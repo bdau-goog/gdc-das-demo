@@ -1,0 +1,121 @@
+---
+# RabbitMQ Cluster using Official Cluster Operator
+apiVersion: rabbitmq.com/v1beta1
+kind: RabbitmqCluster
+metadata:
+  name: rabbitmq
+  namespace: rabbitmq-system
+spec:
+  replicas: 1
+  
+  ## Image from your Artifact Registry
+  image: us-central1-docker.pkg.dev/ceraweek-03363036-project-3/gdc-das/rabbitmq:3.13-management
+  
+  ## CRITICAL FOR GDC: Image pull authentication for Artifact Registry
+  ## GDC nodes don't have automatic GCP authentication like GKE
+  imagePullSecrets:
+    - name: gcr-json-key
+  
+  ## Resources
+  resources:
+    requests:
+      cpu: 1000m
+      memory: 2Gi
+    limits:
+      cpu: 2000m
+      memory: 4Gi
+  
+  ## Persistence — local-shared (pre-provisioned 466Gi PVs, no Robin dependency)
+  ## local-shared PVs are pre-provisioned by the GDC bare metal node setup and
+  ## are Available immediately — no manual PV creation required.
+  ## Do NOT use local-storage (all PVs are Bound to Robin's internal Patroni DB).
+  ## Do NOT use robin-immediate (Robin CSI master is down on this cluster).
+  persistence:
+    storageClassName: local-shared
+    storage: 10Gi
+  
+  ## RabbitMQ Configuration
+  rabbitmq:
+    additionalConfig: |
+      # Networking
+      listeners.tcp.default = 5672
+      management.tcp.port = 15672
+      
+      # Memory and disk settings
+      vm_memory_high_watermark.relative = 0.8
+      disk_free_limit.absolute = 5GB
+      
+      # Performance tuning for high-throughput DAS data
+      channel_max = 2047
+      heartbeat = 300
+      frame_max = 131072
+      
+      # High-performance queue settings
+      queue_master_locator = min-masters
+      collect_statistics_interval = 10000
+      
+      # Logging
+      log.console = true
+      log.console.level = info
+    
+    additionalPlugins:
+      - rabbitmq_management
+      - rabbitmq_prometheus
+    
+    envConfig: |
+      RABBITMQ_DEFAULT_USER=das-processor
+      # RABBITMQ_DEFAULT_PASS is injected at runtime from the 'rabbitmq-credentials' K8s secret
+      # via the override.statefulSet section below. Do NOT hardcode the password here.
+
+# ⚠️  The 'rabbitmq-credentials' K8s secret MUST be created before applying this manifest.
+#     Run: bash scripts/inject-terraform-ips.sh  (with kubectl context pointing at GDC)
+#     The RabbitMQ Operator reads RABBITMQ_DEFAULT_PASS from the secret via the env override below.
+  override:
+    statefulSet:
+      spec:
+        template:
+          spec:
+            containers:
+            - name: rabbitmq
+              env:
+              - name: RABBITMQ_DEFAULT_PASS
+                valueFrom:
+                  secretKeyRef:
+                    name: rabbitmq-credentials
+                    key: password
+
+---
+# Load Balancer for Management UI (Internal)
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq-management-lb
+  namespace: rabbitmq-system
+  annotations:
+    cloud.google.com/load-balancer-type: "Internal"
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: rabbitmq
+  ports:
+    - name: management
+      port: 15672
+      targetPort: 15672
+
+---
+# Load Balancer for AMQP (Internal)
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq-amqp-lb
+  namespace: rabbitmq-system
+  annotations:
+    cloud.google.com/load-balancer-type: "Internal"
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: rabbitmq
+  ports:
+    - name: amqp
+      port: 5672
+      targetPort: 5672

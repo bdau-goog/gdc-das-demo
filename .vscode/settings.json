@@ -1,0 +1,22 @@
+{
+    // --- Settings for Cross-Platform Consistency ---
+
+    // Force all files to be saved with Unix-style (LF) line endings.
+    // This is the most critical setting for our workflow and prevents
+    // the corruption that leads to hash mismatches and script errors.
+    "files.eol": "\n",
+
+    // Ensure files are saved with standard UTF-8 encoding without a BOM.
+    "files.encoding": "utf8",
+
+    // Make invisible characters visible to spot errors easily.
+    "editor.renderWhitespace": "all",
+
+    // Configure Python-specific settings to prevent indentation errors.
+    "[python]": {
+        "editor.insertSpaces": true, // Pressing Tab inserts spaces.
+        "editor.tabSize": 4,         // An indent is 4 spaces.
+        "editor.detectIndentation": false // Do not guess indentation from file content.
+    }
+}
+

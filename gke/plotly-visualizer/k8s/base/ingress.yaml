@@ -1,0 +1,29 @@
+# Nginx Ingress for Plotly Visualizer — Basic Auth protected
+# Requires Nginx Ingress Controller installed in the cluster.
+# See docs/runbooks/GKE_FROM_SCRATCH.md for installation instructions.
+#
+# The plotly_visualizer_ip static IP (from Terraform) should be assigned to
+# the Nginx Ingress Controller's LoadBalancer Service during installation:
+#   helm install ingress-nginx ingress-nginx/ingress-nginx \
+#     --set controller.service.loadBalancerIP=34.31.177.92
+#
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: plotly-visualizer
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+    nginx.ingress.kubernetes.io/auth-type: basic
+    nginx.ingress.kubernetes.io/auth-secret: ui-basic-auth
+    nginx.ingress.kubernetes.io/auth-realm: "Authentication Required - GDC DAS Demo"
+    # Disable HSTS — this service runs HTTP-only. Without this, Nginx adds a
+    # Strict-Transport-Security header on any HTTPS hit (e.g. the fake cert),
+    # causing Chrome to permanently force HTTPS and refuse HTTP connections.
+    nginx.ingress.kubernetes.io/hsts: "false"
+spec:
+  # Default rule — accessible via the Nginx controller's LoadBalancer IP:
+  defaultBackend:
+    service:
+      name: plotly-visualizer
+      port:
+        number: 80

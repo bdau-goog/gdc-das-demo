@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GDC DAS — Operations</title>
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      height: 100%; background: #0a0f14; color: #e0e0e0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-size: 14px;
+    }
+    body { display: flex; flex-direction: column; gap: 10px; padding: 10px; overflow-x: hidden; }
+
+    /* HEADER */
+    .header-banner {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 26px; font-weight: 700; color: #ffffff;
+      padding: 10px 16px; background: #0d1520; border-radius: 6px;
+      border-left: 4px solid #ffffff; flex-shrink: 0;
+    }
+    .header-version { font-size: 12px; font-weight: 400; color: #888; font-family: monospace; }
+
+    /* STATS ROW */
+    .stats-row { display: flex; gap: 10px; flex-shrink: 0; }
+    .bar-gauge-panel {
+      flex: 1.4; background: #111820; border: 1px solid #1e2a38; border-radius: 6px; padding: 16px 20px;
+    }
+    .bar-gauge-title { font-size: 14px; color: #aaa; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; font-weight: 600; }
+    .bar-row { margin-bottom: 16px; }
+    .bar-label { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 15px; }
+    .bar-label .name { color: #b0b0b0; }
+    .bar-label .val { font-weight: 700; font-size: 16px; }
+    .bar-label .val.blue  { color: #4db8ff; }
+    .bar-label .val.green { color: #00ff64; }
+    .bar-track { height: 24px; background: #1a2030; border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 4px; transition: width 0.6s ease; min-width: 2px; }
+    .bar-fill.blue  { background: linear-gradient(90deg, #1a4a7a, #4db8ff); }
+    .bar-fill.green { background: linear-gradient(90deg, #0a4a1a, #00ff64); }
+    .stat-cards { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-card { background: #111820; border: 1px solid #1e2a38; border-radius: 6px; padding: 16px 20px; }
+    .stat-label { font-size: 13px; color: #aaa; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; font-weight: 600; }
+    .stat-value { font-size: 38px; font-weight: 700; color: #00ffcc; }
+    .stat-value.purple { color: #b088ff; }
+    .stat-value.green  { color: #00ff64; }
+    .stat-sublabel {
+      font-size: 10px; color: #555; text-transform: uppercase;
+      letter-spacing: 1px; font-weight: 500;
+    }
+
+    /* PANELS */
+    .panel {
+      background: #111820; border: 1px solid #1e2a38; border-radius: 6px;
+      display: flex; flex-direction: column; overflow: visible; position: relative;
+    }
+    .panel-header {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 14px; border-bottom: 1px solid #1e2a38; flex-shrink: 0;
+      cursor: default; user-select: none;
+    }
+    .panel-title { flex: 1; font-size: 13px; font-weight: 700; color: #e0e0e0; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .collapse-btn {
+      background: none; border: none; color: #444; cursor: pointer; font-size: 11px;
+      padding: 2px 4px; transition: color 0.15s, transform 0.2s; line-height: 1;
+    }
+    .collapse-btn:hover { color: #888; }
+    .panel.collapsed .collapse-btn { transform: rotate(-90deg); }
+    .panel.collapsed .panel-body { display: none !important; }
+    .panel.collapsed { border-bottom: 1px solid #1e2a38; }
+
+    .panel-body { overflow: hidden; }
+    .panel-3d .panel-body {
+      height: 520px; min-height: 150px; max-height: 90vh; overflow: hidden;
+    }
+    .panel-3d iframe { width: 100%; height: 100%; border: none; background: #050810; display: block; }
+
+    .panel-resize-bar {
+      height: 9px; cursor: ns-resize; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: #0d1520; border-top: 1px solid #1e2a38;
+      user-select: none; color: #2a3a4a; font-size: 10px; letter-spacing: 4px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .panel-resize-bar:hover { background: #111e2c; color: #4a6a8a; }
+
+    .panel-assessment .panel-body {
+      padding: 16px; overflow-y: auto; line-height: 1.7;
+      height: 380px; min-height: 80px; max-height: 80vh; resize: vertical;
+    }
+    .assessment-pending { color: #555; font-style: italic; }
+
+    .panel-events .panel-body {
+      overflow: auto; height: 280px; min-height: 80px; max-height: 80vh; resize: vertical;
+    }
+
+    /* BUTTONS */
+    .icon-btn {
+      background: none; border: 1px solid #2a3a4a; color: #777; border-radius: 4px;
+      padding: 3px 9px; cursor: pointer; font-size: 11px; transition: all 0.15s;
+    }
+    .icon-btn:hover { border-color: #4db8ff; color: #4db8ff; background: rgba(77,184,255,0.08); }
+    .chat-btn {
+      background: rgba(0,255,200,0.08); border: 1px solid rgba(0,255,200,0.4); color: #00ffcc;
+      border-radius: 4px; padding: 3px 10px; cursor: pointer; font-size: 11px; transition: all 0.15s;
+    }
+    .chat-btn:hover { background: rgba(0,255,200,0.18); }
+
+    .panel-events .panel-body { overflow: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th {
+      position: sticky; top: 0; background: #0d1520; color: #b0b0b0; text-align: left;
+      padding: 9px 12px; border-bottom: 1px solid #1e2a38;
+      text-transform: uppercase; font-size: 12px; font-weight: 600; letter-spacing: 0.5px;
+      cursor: pointer; white-space: nowrap; user-select: none;
+    }
+    th:hover { color: #ffffff; }
+    .sort-icon { display: inline-block; width: 10px; margin-left: 3px; color: #4db8ff; }
+    td { padding: 7px 10px; border-bottom: 1px solid #0f1a25; white-space: nowrap; }
+    tr.selected td { background: rgba(77,184,255,0.07); }
+    tr:hover td { background: rgba(255,255,255,0.02); cursor: pointer; }
+    .type-leak     { color: #ff6b6b; }
+    .type-local    { color: #ffa040; }
+    .type-regional { color: #ffd700; }
+    .status-active   { color: #ffa040; font-weight: 600; }
+    .status-resolved { color: #00ff64; }
+
+    /* FULLSCREEN */
+    .fs-overlay {
+      display: none; position: fixed; inset: 0; z-index: 9000;
+      background: #050810; flex-direction: column;
+    }
+    .fs-overlay.active { display: flex; }
+    .fs-header {
+      display: flex; align-items: center; gap: 8px; padding: 10px 16px;
+      border-bottom: 1px solid #1e2a38; flex-shrink: 0; background: #0d1520;
+    }
+    .fs-title { flex: 1; font-size: 12px; color: #888; }
+    .fs-body { flex: 1; overflow: hidden; }
+    .fs-body iframe { width: 100%; height: 100%; border: none; display: block; }
+    .assessment-fs { padding: 28px; overflow-y: auto; height: 100%; line-height: 1.8; max-width: 900px; margin: 0 auto; }
+
+    /* CHAT DRAWER */
+    .chat-drawer {
+      position: fixed; top: 120px; right: 24px; width: 420px; height: 480px;
+      background: #0d1520; border: 1px solid #2a3a5a; border-radius: 8px;
+      z-index: 8000; display: none; flex-direction: column;
+      min-width: 280px; min-height: 200px;
+      resize: both; overflow: hidden;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.72);
+      overscroll-behavior: contain;
+    }
+    .chat-drawer.open { display: flex; }
+    .chat-drawer-header {
+      display: flex; align-items: center; padding: 10px 14px;
+      border-bottom: 1px solid #1e2a38; flex-shrink: 0;
+      cursor: grab; user-select: none;
+      z-index: 9000; position: relative; background: #0d1520;
+    }
+    .chat-drawer-header:active { cursor: grabbing; }
+    .chat-drawer-title { flex: 1; font-size: 13px; font-weight: 600; color: #4db8ff; }
+    .chat-ctx-label { font-size: 10px; color: #555; margin-right: 4px; }
+    .chat-ctx-clear {
+      font-size: 10px; color: #333; cursor: pointer; margin-right: 8px; line-height: 1;
+      border: none; background: none; padding: 0 2px;
+    }
+    .chat-ctx-clear:hover { color: #888; }
+    .chat-messages {
+      flex: 1; overflow-y: auto; padding: 12px;
+      display: flex; flex-direction: column; gap: 8px; min-height: 120px;
+      overscroll-behavior: contain;
+    }
+    .msg { max-width: 86%; padding: 9px 13px; border-radius: 10px; font-size: 13px; line-height: 1.5; }
+    .msg.user {
+      align-self: flex-end; background: rgba(77,184,255,0.13);
+      border: 1px solid rgba(77,184,255,0.3); color: #cce6ff;
+      border-radius: 10px 10px 2px 10px;
+    }
+    .msg.ai {
+      align-self: flex-start; background: #111820;
+      border: 1px solid #1e2a38; color: #ddd;
+      border-radius: 10px 10px 10px 2px;
+    }
+    .msg.thinking { color: #555; font-style: italic; }
+    .msg.streaming::after {
+      content: '▌'; display: inline-block;
+      animation: blink 0.7s step-start infinite; color: #4db8ff;
+    }
+    @keyframes blink { 50% { opacity: 0; } }
+    .posture-banner {
+      display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+      padding: 6px 12px; margin-bottom: 14px; border-radius: 3px;
+      border-left: 3px solid; font-size: 12px;
+    }
+    .posture-label { font-size: 9px; color: #888; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; }
+    .posture-text  { font-weight: 700; letter-spacing: 0.3px; }
+    .chat-input-row {
+      display: flex; gap: 8px; padding: 10px 12px;
+      border-top: 1px solid #1e2a38; flex-shrink: 0; position: relative;
+    }
+    #chat-input {
+      flex: 1; background: #111820; border: 1px solid #2a3a4a; border-radius: 6px;
+      color: #e0e0e0; padding: 8px 10px; font-size: 13px; outline: none;
+    }
+    #chat-input:focus { border-color: #4db8ff; }
+    .chat-btn-group { display: flex; gap: 4px; }
+    #chat-send {
+      background: #4db8ff; border: none; border-radius: 6px;
+      color: #000; padding: 8px 14px; cursor: pointer; font-weight: 700; font-size: 13px;
+    }
+    #chat-send:hover { background: #7ad4ff; }
+    #chat-suggest-btn {
+      background: #1e2a38; border: 1px solid #2a3a4a; border-radius: 6px;
+      color: #ffcc00; padding: 8px 10px; cursor: pointer; font-size: 13px;
+      transition: background 0.15s;
+    }
+    #chat-suggest-btn:hover { background: #2a3a4a; }
+
+    /* CHEAT SHEET POPUP */
+    .cheat-sheet-popup {
+      position: absolute; bottom: 50px; right: 12px; width: 340px;
+      background: #111820; border: 1px solid #2a3a5a; border-radius: 8px;
+      z-index: 8500; display: none; flex-direction: column;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.8); overflow: hidden;
+      max-height: 340px;
+    }
+    .cheat-sheet-popup.open { display: flex; }
+    .cs-header {
+      background: #0d1520; border-bottom: 1px solid #1e2a38;
+      padding: 8px 12px 4px 12px; display: flex; flex-direction: column; gap: 2px;
+    }
+    .cs-header-title { font-size: 12px; font-weight: 600; color: #ffcc00; display: flex; justify-content: space-between; align-items: center; }
+    .cs-header-hint { font-size: 10px; color: #3a5a7a; letter-spacing: 0.3px; }
+    .cs-close { cursor: pointer; color: #888; font-size: 14px; line-height: 1; border: none; background: none; }
+    .cs-close:hover { color: #fff; }
+    .cs-body {
+      padding: 8px 0; max-height: 300px; overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .cs-section-title {
+      font-size: 10px; text-transform: uppercase; color: #555;
+      padding: 4px 12px; margin-top: 4px; letter-spacing: 1px;
+    }
+    .cs-item {
+      padding: 6px 12px; font-size: 12px; color: #ccc; cursor: pointer;
+      line-height: 1.4; border-bottom: 1px solid rgba(255,255,255,0.02);
+      border-left: 2px solid transparent; transition: background 0.1s;
+    }
+    .cs-item:hover { background: rgba(77,184,255,0.1); color: #4db8ff; }
+    .cs-item.cs-selected {
+      background: rgba(77,184,255,0.15); color: #4db8ff;
+      border-left-color: #4db8ff;
+    }
+    .cs-empty { padding: 6px 12px; font-size: 11px; color: #666; font-style: italic; }
+
+    /* CONTEXT MENU */
+    .ctx-menu {
+      position: fixed; z-index: 9500; background: #111820;
+      border: 1px solid #2a3a4a; border-radius: 6px; overflow: hidden;
+      min-width: 190px; display: none; box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+    }
+    .ctx-item { padding: 10px 14px; cursor: pointer; font-size: 13px; }
+    .ctx-item:hover { background: rgba(77,184,255,0.1); color: #4db8ff; }
+    .ctx-sep { height: 1px; background: #1e2a38; }
+  </style>
+</head>
+<body>
+
+<!-- HEADER BANNER -->
+<div class="header-banner">
+  <span>Google Distributed Cloud (GDC) for Edge Data Analytics</span>
+  <span class="header-version">das-web-ui:v1.30</span>
+</div>
+
+<!-- STATS ROW -->
+<div class="stats-row">
+  <div class="bar-gauge-panel">
+    <div class="bar-gauge-title">Edge-to-Cloud Data Efficiency</div>
+    <div class="bar-row">
+      <div class="bar-label">
+        <span class="name">Processed at Edge (GDC)</span>
+        <span class="val blue" id="lbl-edge">— GB</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill blue" id="bar-edge" style="width:0%"></div></div>
+    </div>
+    <div class="bar-row">
+      <div class="bar-label">
+        <span class="name">Transmitted to Cloud (GCP)</span>
+        <span class="val green" id="lbl-cloud">— GB</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill green" id="bar-cloud" style="width:0%"></div></div>
+    </div>
+  </div>
+  <div class="stat-cards">
+    <div class="stat-card">
+      <div class="stat-label">Data Reduction</div>
+      <div class="stat-value" id="sv-reduction">—</div>
+    </div>
+    <div class="stat-card" style="display:flex;flex-direction:column;justify-content:space-evenly;">
+      <div class="stat-label">Edge Throughput</div>
+      <div class="stat-value purple" id="sv-rate" style="font-size:30px;line-height:1.1;">—</div>
+      <div class="stat-sublabel" style="margin:-2px 0 8px 0;">msg / sec</div>
+      <div class="stat-value" id="sv-total-msgs" style="font-size:24px;color:#4db8ff;line-height:1.1;">—</div>
+      <div class="stat-sublabel" style="margin-top:2px;">total msgs</div>
+    </div>
+    <div class="stat-card"><div class="stat-label">Transfer / Storage Savings</div><div class="stat-value green" id="sv-savings">$—</div></div>
+    <div class="stat-card"><div class="stat-label">Events Detected</div><div class="stat-value purple" id="sv-detected">—</div></div>
+  </div>
+</div>
+
+<!-- 3D VISUALIZER -->
+<div class="panel panel-3d" id="panel-viz">
+  <div class="panel-header">
+    <button class="collapse-btn" onclick="togglePanel('panel-viz')" title="Collapse">▼</button>
+    <span class="panel-title">Real-Time 3D Telemetry (Maroa Expansion Wells)</span>
+    <span id="lbl-viz-event" style="color:#4db8ff;font-size:11px;"></span>
+    <button class="icon-btn" onclick="openFS('3d')">↗ Fullscreen</button>
+  </div>
+  <div class="panel-body" id="viz-panel-body">
+    <iframe id="viz-frame" src="about:blank" title="3D Field Visualizer"></iframe>
+  </div>
+  <div class="panel-resize-bar" id="viz-resize-bar">· · ·</div>
+</div>
+
+<!-- GEMINI ASSESSMENT -->
+<div class="panel panel-assessment" id="panel-assess">
+  <div class="panel-header">
+    <button class="collapse-btn" onclick="togglePanel('panel-assess')" title="Collapse">▼</button>
+    <span class="panel-title">Gemini Event Assessment</span>
+    <span id="lbl-model" style="color:#444;font-size:10px;"></span>
+    <select id="sel-assessment-detail" onchange="reloadAssessmentDetail()" style="background:#111820;color:#777;border:1px solid #2a3a4a;border-radius:4px;font-size:10px;padding:2px;margin-right:8px;">
+      <option value="full">Detail: Full</option>
+      <option value="short">Detail: Terse</option>
+    </select>
+    <button class="icon-btn" onclick="openFS('assessment')">↗ Fullscreen</button>
+    <button class="chat-btn" onclick="openChat()">💬 Ask AI</button>
+  </div>
+  <div class="panel-body" id="assessment-body">
+    <span class="assessment-pending">Select an event to load the AI assessment.</span>
+  </div>
+</div>
+
+<!-- LIVE EVENT STREAM -->
+<div class="panel panel-events" id="panel-events">
+  <div class="panel-header">
+    <button class="collapse-btn" onclick="togglePanel('panel-events')" title="Collapse">▼</button>
+    <span class="panel-title">Live Event Stream (Last 50)</span>
+    <span id="lbl-events-ts" style="color:#444;font-size:10px;"></span>
+  </div>
+  <div class="panel-body">
+    <table>
+      <thead>
+        <tr>
+          <th onclick="sortEvents('event_id')">Event ID<span class="sort-icon" id="si-event_id"></span></th>
+          <th onclick="sortEvents('created_at')">Timestamp<span class="sort-icon" id="si-created_at">▼</span></th>
+          <th onclick="sortEvents('duration_s')">Duration (s)<span class="sort-icon" id="si-duration_s"></span></th>
+          <th style="cursor:default;color:#3a5a7a;" title="Typical real-world field duration.">Field Est.</th>
+          <th onclick="sortEvents('event_type')">Event Type<span class="sort-icon" id="si-event_type"></span></th>
+          <th onclick="sortEvents('source_well_id')">Source Well<span class="sort-icon" id="si-source_well_id"></span></th>
+          <th onclick="sortEvents('wells_count')"># Wells<span class="sort-icon" id="si-wells_count"></span></th>
+          <th onclick="sortEvents('status')">Status<span class="sort-icon" id="si-status"></span></th>
+        </tr>
+      </thead>
+      <tbody id="events-tbody"></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- FULLSCREEN: 3D -->
+<div class="fs-overlay" id="fs-3d">
+  <div class="fs-header">
+    <span class="fs-title">Real-Time 3D Telemetry — Fullscreen</span>
+    <button class="icon-btn" onclick="closeFS('3d')">✕ Close</button>
+  </div>
+  <div class="fs-body"><iframe id="fs-viz-frame" src="about:blank" title="3D Fullscreen"></iframe></div>
+</div>
+
+<!-- FULLSCREEN: Assessment -->
+<div class="fs-overlay" id="fs-assessment">
+  <div class="fs-header">
+    <span class="fs-title">Gemini Event Assessment — Fullscreen</span>
+    <button class="chat-btn" onclick="openChat()" style="margin-right:8px;">💬 Ask AI</button>
+    <button class="icon-btn" onclick="closeFS('assessment')">✕ Close</button>
+  </div>
+  <div class="fs-body"><div class="assessment-fs" id="fs-assessment-body"></div></div>
+</div>
+
+<!-- CHAT DRAWER -->
+<div class="chat-drawer" id="chat-drawer">
+  <div class="chat-drawer-header">
+    <span class="chat-drawer-title">💬 AI Field Advisor</span>
+    <select id="sel-chat-mode" onchange="toggleChatMode()" style="background:#111820;color:#777;border:1px solid #2a3a4a;border-radius:4px;font-size:10px;padding:2px;margin-right:8px;">
+      <option value="event">Event Context</option>
+      <option value="general">General Advisory</option>
+    </select>
+    <span class="chat-ctx-label" id="chat-ctx"></span><button class="chat-ctx-clear" id="chat-ctx-clear" onclick="clearChatContext()" title="Clear event context" style="display:none">×</button>
+    <button class="icon-btn" onclick="clearChatHistory()" title="Clear Chat History" style="margin-right:4px;">🗑</button>
+    <button class="icon-btn" onclick="closeChat()" title="Close Chat">✕ Close</button>
+  </div>
+  <div class="chat-messages" id="chat-messages">
+    <div class="msg ai">Hello. I can answer questions about field events, monitoring trends, and what the data means for this site.
+    Try: <em>"Is there anything concerning happening underground right now?"</em></div>
+  </div>
+  <div class="chat-input-row">
+    <input type="text" id="chat-input" placeholder="Ask about this event or field trends…"
+           onkeydown="handleChatInputKey(event)">
+    <div class="chat-btn-group">
+      <button id="chat-suggest-btn" onclick="toggleCheatSheet()" title="Demo Cheat Sheet">💡</button>
+      <button id="chat-send" onclick="sendChat()">Send</button>
+    </div>
+    <div class="cheat-sheet-popup" id="cheat-sheet">
+      <div class="cs-header">
+        <div class="cs-header-title">
+          <span>Recommended Prompts</span>
+          <button class="cs-close" onclick="toggleCheatSheet()">✕</button>
+        </div>
+        <div class="cs-header-hint">↑ ↓ to navigate &nbsp;·&nbsp; Enter to select &nbsp;·&nbsp; Esc to close</div>
+      </div>
+      <div class="cs-body" id="cs-body"></div>
+    </div>
+  </div>
+</div>
+
+<!-- CONTEXT MENU -->
+<div class="ctx-menu" id="ctx-menu">
+  <div class="ctx-item" onclick="ctxOpen3D()">↗ Open 3D View (new tab)</div>
+  <div class="ctx-sep"></div>
+  <div class="ctx-item" onclick="ctxAskAI()">💬 Ask AI About This Event</div>
+</div>
+
+<script>
+// ─── FIELD DURATION ESTIMATES ────────────────────────────────
+const FIELD_DURATION = {
+  surface_casing_leak:    { label: '2–8 h',      tip: 'Sustained CO₂ tubing bypass — EPA Class VI stop-work threshold' },
+  aquifer_breach:         { label: 'Hrs–days',   tip: 'Pressure-driven cross-formational flow to USDWs' },
+  packer_bypass:          { label: '4–12 h',     tip: 'Sustained injection-pressure loss through failed packer seal' },
+  microseismic_local:     { label: '0.5–3 s',    tip: 'Point-source seismic burst — spherical wave, inverse-distance decay' },
+  microseismic_regional:  { label: '1–5 s',      tip: 'Far-field plane wave — full DAS fiber illumination across array' },
+};
+
+// ─── STATE ──────────────────────────────────────────────────
+let selectedEventId  = null;
+let selectedStatus   = null;
+let ctxEventId       = null;
+let plotlyUrl        = '';
+let eventsData       = [];
+let sortCol          = 'created_at';
+let sortDir          = 'desc';
+
+let currentDynamicPrompts = [];
+let chatHistory = [];
+let cheatSheetSelectedIdx = -1;
+
+// ─── DEMO RAG PROMPTS ────────────────────────────────────────
+// Default list (used as fallback if /api/demo-prompts is unavailable).
+// The live list is loaded from the prompts ConfigMap via /api/demo-prompts on init().
+// To update without an image rebuild: edit demo_prompts in
+//   gke/das-web-ui/k8s/base/prompts.yaml
+// then run: kubectl apply -k gke/das-web-ui/k8s/overlays/dev/
+let DEMO_RAG_PROMPTS = [
+  "Is there anything actively happening underground at this field right now, and should we be concerned?",
+  "In plain English, what is distributed acoustic sensing and why is it better than traditional sensors for monitoring stored CO₂?",
+  "How much data is the edge system processing versus what it actually sends to the cloud — and why does that gap matter?",
+  "What happens to the CO₂ once it's injected underground — where does it go, and how do we know it stays there?",
+  "If an underground seal failed and CO₂ started migrating upward toward the surface, what would this system detect first and how quickly?",
+  "Which well has been most active today, and what does the pattern of detections tell us about what's happening underground?",
+  "Is there any clustering of events across wells, and if so what are the implications for the storage operation?",
+  "What are the legal obligations for monitoring a CO₂ storage site like this, and what triggers a mandatory stop-work order?",
+  "How does the seismic activity being detected here compare to what regulators consider safe for the surrounding community?"
+];
+
+// ─── METRIC FORMATTERS ───────────────────────────────────────
+function fmtReduction(pct) {
+  if (pct >= 99.99) return pct.toFixed(4) + '%';
+  if (pct >= 99)    return pct.toFixed(2) + '%';
+  return pct.toFixed(1) + '%';
+}
+function fmtRate(r) {
+  if (r >= 1000) return (r / 1000).toFixed(1) + 'K';
+  return Math.round(r).toString();
+}
+function fmtMsgs(n) {
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+  return n.toString();
+}
+
+// ─── INIT ───────────────────────────────────────────────────
+async function init() {
+  // Load demo prompts from ConfigMap (no image rebuild needed to update).
+  // Falls back to the hardcoded default list above if the API is unavailable.
+  try {
+    const dp = await fetch('/api/demo-prompts').then(r => r.json());
+    if (dp.prompts && dp.prompts.length > 0) {
+      DEMO_RAG_PROMPTS = dp.prompts;
+    }
+  } catch(e) { console.warn('demo-prompts fetch failed, using defaults', e); }
+
+  try {
+    const cfg = await fetch('/api/config').then(r => r.json());
+    plotlyUrl = (cfg.plotly_url || '').replace(/\/$/, '');
+  } catch(e) { console.warn('config fetch failed', e); }
+
+  await refreshMetrics();
+  await refreshEvents();
+
+  try {
+    const r = await fetch('/api/events/latest').then(r => r.json());
+    if (r.event_id) selectEvent(r.event_id);
+  } catch(e) { console.warn('latest event failed', e); }
+
+  setInterval(refreshMetrics, 10000);
+  setInterval(refreshEvents, 10000);
+
+  // Poll assessment panel for the selected ACTIVE event every 30s.
+  // The gemini-assessor now re-assesses active events on data change (30s throttle),
+  // so the UI must also re-fetch to surface those updated reads without a page reload.
+  setInterval(() => {
+    if (!selectedEventId) return;
+    const ev = eventsData.find(e => e.event_id === selectedEventId);
+    if (ev && ev.status === 'ACTIVE') loadAssessment(selectedEventId);
+  }, 30000);
+}
+
+// ─── METRICS ─────────────────────────────────────────────────
+async function refreshMetrics() {
+  try {
+    const d = await fetch('/api/metrics').then(r => r.json());
+    const edgeGb  = d.edge_gb  ?? 0;
+    const cloudGb = d.cloud_gb ?? 0;
+    document.getElementById('lbl-edge').textContent  = edgeGb.toFixed(3)  + ' GB';
+    document.getElementById('lbl-cloud').textContent = cloudGb.toFixed(3) + ' GB';
+    document.getElementById('bar-edge').style.width  = '100%';
+    const linearPct = edgeGb > 0 ? (cloudGb / edgeGb) * 100 : 0;
+    document.getElementById('bar-cloud').style.width = linearPct.toFixed(6) + '%';
+    document.getElementById('sv-reduction').textContent = fmtReduction(d.reduction_pct ?? 0);
+    document.getElementById('sv-rate').textContent       = fmtRate(d.sim_rate ?? 0);
+    document.getElementById('sv-total-msgs').textContent = fmtMsgs(d.sim_total_msgs ?? 0);
+    document.getElementById('sv-savings').textContent    = '$' + (d.savings_usd ?? 0).toFixed(2);
+    document.getElementById('sv-detected').textContent   = d.events_detected ?? '—';
+  } catch(e) { console.warn('metrics error', e); }
+}
+
+// ─── EVENTS ──────────────────────────────────────────────────
+async function refreshEvents() {
+  try {
+    const d = await fetch('/api/events').then(r => r.json());
+    const newData = d.events ?? [];
+
+    if (selectedEventId) {
+      const prev = eventsData.find(e => e.event_id === selectedEventId);
+      const curr = newData.find(e => e.event_id === selectedEventId);
+      if (prev && curr && prev.status !== curr.status) {
+        selectedStatus = curr.status;
+        loadAssessment(selectedEventId);
+      }
+    }
+
+    eventsData = newData;
+    renderEventTable();
+    document.getElementById('lbl-events-ts').textContent =
+      'Updated ' + new Date().toLocaleTimeString();
+  } catch(e) { console.warn('events error', e); }
+}
+
+function renderEventTable() {
+  const tbody    = document.getElementById('events-tbody');
+  const scroller = tbody.closest('.panel-body');
+  const savedScroll = scroller ? scroller.scrollTop : 0;
+
+  const sorted = [...eventsData].sort((a, b) => {
+    let av = a[sortCol] ?? '', bv = b[sortCol] ?? '';
+    if (typeof av === 'string') av = av.toLowerCase();
+    if (typeof bv === 'string') bv = bv.toLowerCase();
+    if (av < bv) return sortDir === 'asc' ? -1 : 1;
+    if (av > bv) return sortDir === 'asc' ? 1 : -1;
+    return 0;
+  });
+
+  const existingRows = new Map();
+  Array.from(tbody.children).forEach(tr => {
+    const id = tr.dataset.evid;
+    if (id) existingRows.set(id, tr);
+  });
+
+  const frag = document.createDocumentFragment();
+  const seenIds = new Set();
+
+  for (const ev of sorted) {
+    seenIds.add(ev.event_id);
+    const type     = ev.event_type ?? '';
+    const typeClass = type.includes('regional') ? 'type-regional'
+                    : type.includes('local')    ? 'type-local'
+                    : 'type-leak';
+    const stClass  = ev.status === 'ACTIVE' ? 'status-active' : 'status-resolved';
+    const ts       = ev.created_at ? new Date(ev.created_at).toLocaleTimeString() : '—';
+
+    let tr = existingRows.get(ev.event_id);
+    if (!tr) {
+      tr = document.createElement('tr');
+      tr.dataset.evid = ev.event_id;
+      tr.onclick      = () => selectEvent(ev.event_id);
+      tr.oncontextmenu = e => { e.preventDefault(); showCtxMenu(e, ev.event_id); };
+      tr.innerHTML    = buildRowHTML(ev.event_id, ts, ev.duration_s, type, typeClass,
+                                     ev.source_well_id, ev.wells_count, ev.status, stClass);
+    } else {
+      updateCell(tr, 1, ts);
+      updateCell(tr, 2, String(ev.duration_s ?? '—'));
+      const fe = FIELD_DURATION[type] ?? { label: '—', tip: '' };
+      const feSpan = tr.cells[3] && tr.cells[3].querySelector('span');
+      if (feSpan && feSpan.textContent !== fe.label) { feSpan.textContent = fe.label; feSpan.title = fe.tip; }
+      const typeCell = tr.cells[4];
+      if (typeCell && typeCell.className !== typeClass) typeCell.className = typeClass;
+      if (typeCell && typeCell.textContent !== (type || '—')) typeCell.textContent = type || '—';
+      const stCell = tr.cells[7];
+      if (stCell && stCell.className !== stClass) stCell.className = stClass;
+      if (stCell && stCell.textContent !== (ev.status ?? '—')) stCell.textContent = ev.status ?? '—';
+    }
+    tr.classList.toggle('selected', ev.event_id === selectedEventId);
+    frag.appendChild(tr);
+  }
+
+  existingRows.forEach((tr, id) => { if (!seenIds.has(id)) tr.remove(); });
+  tbody.appendChild(frag);
+  if (scroller) scroller.scrollTop = savedScroll;
+}
+
+function buildRowHTML(id, ts, dur, type, typeClass, well, wells, status, stClass) {
+  const fe = FIELD_DURATION[type] ?? { label: '—', tip: '' };
+  return `<td><a href="#" onclick="selectEvent('${id}');return false;"
+              style="color:#4db8ff;">${id}</a></td>` +
+    `<td>${ts}</td>` +
+    `<td>${dur ?? '—'}</td>` +
+    `<td><span title="${fe.tip}" style="color:#4a7a9b;cursor:help;font-size:11px;">${fe.label}</span></td>` +
+    `<td class="${typeClass}">${type || '—'}</td>` +
+    `<td>${well ?? '—'}</td>` +
+    `<td>${wells ?? '—'}</td>` +
+    `<td class="${stClass}">${status ?? '—'}</td>`;
+}
+
+function updateCell(tr, idx, val) {
+  if (tr.cells[idx] && tr.cells[idx].textContent !== val) tr.cells[idx].textContent = val;
+}
+
+function sortEvents(col) {
+  if (sortCol === col) {
+    sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  } else {
+    sortCol = col; sortDir = 'asc';
+  }
+  const cols = ['event_id','created_at','duration_s','event_type','source_well_id','wells_count','status'];
+  cols.forEach(c => {
+    const el = document.getElementById('si-' + c);
+    if (!el) return;
+    el.textContent = c === sortCol ? (sortDir === 'asc' ? '▲' : '▼') : '';
+  });
+  renderEventTable();
+}
+
+// ─── EVENT SELECTION ────────────────────────────────────────
+function selectEvent(id) {
+  selectedEventId = id;
+  document.getElementById('lbl-viz-event').textContent = id;
+  const _cd = document.getElementById('chat-drawer');
+  if (_cd && _cd.classList.contains('open') && document.getElementById('sel-chat-mode').value === 'event') {
+    _updateChatCtx();
+  }
+
+  const evData = eventsData.find(e => e.event_id === id);
+  const isNewActive = evData && evData.status === 'ACTIVE' && evData.duration_s < 5;
+  const loadDelay = isNewActive ? 6000 : 0;
+
+  setTimeout(() => {
+    const url = `${plotlyUrl}/render/3d/${id}?minimal=true&cb=${Date.now()}`;
+    document.getElementById('viz-frame').src = url;
+    if (document.getElementById('fs-3d').classList.contains('active'))
+      document.getElementById('fs-viz-frame').src = url;
+  }, loadDelay);
+
+  loadAssessment(id);
+  document.querySelectorAll('#events-tbody tr').forEach(tr => {
+    tr.classList.toggle('selected', tr.dataset.evid === id);
+  });
+}
+
+// ─── ASSESSMENT ──────────────────────────────────────────────
+function reformatAssessment(html) {
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+
+  let postureEl = null;
+  for (const h3 of tmp.querySelectorAll('h3')) {
+    if (h3.textContent.includes('Decision Posture')) { postureEl = h3; break; }
+  }
+  if (!postureEl) return html;
+
+  const raw = postureEl.textContent.replace(/^Decision Posture\s*:\s*/i, '').trim();
+  let bg, border, color;
+  if (raw.includes('DEFINITE ACTION')) {
+    bg = 'rgba(255,60,60,0.10)'; border = '#ff4d4d'; color = '#ff4d4d';
+  } else if (raw.includes('RESEARCH REQUIRED')) {
+    bg = 'rgba(255,140,0,0.10)'; border = '#ffa040'; color = '#ffa040';
+  } else {
+    bg = 'rgba(0,200,130,0.08)'; border = '#00ffcc'; color = '#00ffcc';
+  }
+
+  const nextP = postureEl.nextElementSibling;
+  if (nextP && nextP.tagName === 'P') nextP.remove();
+  postureEl.remove();
+
+  const banner = document.createElement('div');
+  banner.className = 'posture-banner';
+  banner.style.cssText = `background:${bg}; border-color:${border};`;
+  banner.innerHTML =
+    `<span class="posture-label">Decision Posture</span>` +
+    `<span class="posture-text" style="color:${color}">${raw}</span>`;
+  tmp.insertBefore(banner, tmp.firstChild);
+
+  currentDynamicPrompts = [];
+  let frnEl = null;
+  for (const h3 of tmp.querySelectorAll('h3')) {
+    if (h3.textContent.includes('Further Research Needed') || h3.textContent.includes('Chat-Bot Prompts')) {
+      frnEl = h3; break;
+    }
+  }
+  if (frnEl) {
+    let next = frnEl.nextElementSibling;
+    while (next && next.tagName !== 'H3') {
+      const text = next.textContent.trim();
+      if (text) {
+        const matches = next.innerHTML.match(/['"]([^'"]+\?)['"]/g);
+        if (matches) {
+          matches.forEach(m => currentDynamicPrompts.push(m.replace(/^['"]|['"]$/g, '')));
+        } else if (next.tagName === 'LI') {
+          currentDynamicPrompts.push(text);
+        } else {
+          const lis = next.querySelectorAll('li');
+          if (lis.length > 0) {
+            lis.forEach(li => currentDynamicPrompts.push(li.textContent.trim()));
+          } else if (text.endsWith('?')) {
+            currentDynamicPrompts.push(text);
+          }
+        }
+      }
+      const toRemove = next;
+      next = next.nextElementSibling;
+      toRemove.remove();
+    }
+    frnEl.remove();
+  }
+
+  const csPopup = document.getElementById('cheat-sheet');
+  if (csPopup && csPopup.classList.contains('open')) renderCheatSheet();
+
+  return tmp.innerHTML;
+}
+
+function reloadAssessmentDetail() {
+  if (selectedEventId) {
+    document.getElementById('assessment-body').dataset.forEvent = '';
+    loadAssessment(selectedEventId);
+  }
+}
+
+async function loadAssessment(id) {
+  const el   = document.getElementById('assessment-body');
+  const fsEl = document.getElementById('fs-assessment-body');
+  if (el.dataset.forEvent !== id) {
+    el.innerHTML = '<span class="assessment-pending">⏳ Loading…</span>';
+  }
+  try {
+    const detail = document.getElementById('sel-assessment-detail').value;
+    const d = await fetch(`/api/assessment/${id}?detail=${detail}`).then(r => r.json());
+
+    // FIX: Stale-fetch guard — if user switched events during this (potentially slow)
+    // fetch, discard the result. Without this, a 50s Terse fetch for event A would
+    // overwrite the panel with event A's content even after the user moved to event B.
+    if (selectedEventId !== id) return;
+
+    const rawHtml = d.assessment
+      ? d.assessment
+      : '<span class="assessment-pending">⏳ Assessment pending — Gemini is analyzing this event…</span>';
+    const html = reformatAssessment(rawHtml);
+    el.innerHTML = html;
+    el.dataset.forEvent = id;
+    fsEl.innerHTML = html;
+    document.getElementById('lbl-model').textContent =
+      d.model_used ? 'Model: ' + d.model_used : '';
+
+    // FIX: Auto-retry polling — if no assessment yet, retry every 8s until it appears.
+    // The gemini-assessor writes asynchronously; without this the user must manually
+    // re-click the event to see the assessment after it becomes available.
+    if (!d.assessment) {
+      setTimeout(() => {
+        if (selectedEventId === id) {
+          el.dataset.forEvent = '';   // force a fresh load
+          loadAssessment(id);
+        }
+      }, 8000);
+    }
+  } catch(e) {
+    if (selectedEventId === id) {
+      el.innerHTML = '<span class="assessment-pending">Assessment unavailable.</span>';
+    }
+  }
+}
+
+function togglePanel(id) { document.getElementById(id).classList.toggle('collapsed'); }
+
+function openFS(panel) {
+  document.getElementById('fs-' + panel).classList.add('active');
+  if (panel === '3d' && selectedEventId) {
+    document.getElementById('fs-viz-frame').src =
+      `${plotlyUrl}/render/3d/${selectedEventId}?cb=${Date.now()}`;
+  }
+}
+function closeFS(panel) { document.getElementById('fs-' + panel).classList.remove('active'); }
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeFS('3d'); closeFS('assessment'); }
+});
+
+// ─── CHAT ───────────────────────────────────────────────────
+function openChat() {
+  document.getElementById('chat-drawer').classList.add('open');
+  if (selectedEventId) document.getElementById('sel-chat-mode').value = 'event';
+  _updateChatCtx();
+  setTimeout(() => document.getElementById('chat-input').focus(), 300);
+}
+function toggleChatMode() { _updateChatCtx(); }
+function _updateChatCtx() {
+  const lbl  = document.getElementById('chat-ctx');
+  const btn  = document.getElementById('chat-ctx-clear');
+  const mode = document.getElementById('sel-chat-mode').value;
+  if (mode === 'event' && selectedEventId) {
+    lbl.textContent   = 'Context: ' + selectedEventId;
+    btn.style.display = 'none';
+  } else {
+    lbl.textContent   = 'General CCS Advisory';
+    btn.style.display = 'none';
+  }
+}
+function clearChatContext() {
+  document.getElementById('sel-chat-mode').value = 'general';
+  _updateChatCtx();
+}
+function clearChatHistory() {
+  chatHistory = [];
+  const c = document.getElementById('chat-messages');
+  c.innerHTML = '<div class="msg ai">Chat history cleared. How can I assist you with the Decatur Field operations?</div>';
+}
+function closeChat() {
+  document.getElementById('chat-drawer').classList.remove('open');
+  const cs = document.getElementById('cheat-sheet');
+  cs.classList.remove('open');
+  cheatSheetSelectedIdx = -1;
+}
+
+// ─── CHEAT SHEET + KEYBOARD NAVIGATION ──────────────────────
+function toggleCheatSheet() {
+  const cs = document.getElementById('cheat-sheet');
+  if (cs.classList.contains('open')) {
+    cs.classList.remove('open');
+    cheatSheetSelectedIdx = -1;
+  } else {
+    renderCheatSheet();
+    cs.classList.add('open');
+    cheatSheetSelectedIdx = -1;
+  }
+}
+
+function renderCheatSheet() {
+  const body = document.getElementById('cs-body');
+  let html = '';
+  if (currentDynamicPrompts.length > 0) {
+    html += '<div class="cs-section-title">Contextual Event Prompts</div>';
+    currentDynamicPrompts.forEach(p => {
+      html += `<div class="cs-item" onclick="applyCheatSheetPrompt(this)">${p}</div>`;
+    });
+  } else {
+    html += '<div class="cs-section-title">Contextual Event Prompts</div>';
+    html += '<div class="cs-empty">(No event selected or assessment pending)</div>';
+  }
+  html += '<div class="cs-section-title" style="margin-top:8px;">Ask the AI Field Advisor</div>';
+  DEMO_RAG_PROMPTS.forEach(p => {
+    html += `<div class="cs-item" onclick="applyCheatSheetPrompt(this)">${p}</div>`;
+  });
+  body.innerHTML = html;
+}
+
+function _getCheatSheetItems() {
+  return Array.from(document.querySelectorAll('#cheat-sheet .cs-item'));
+}
+
+function _updateCheatSheetSelection(items) {
+  items.forEach((item, i) => {
+    item.classList.toggle('cs-selected', i === cheatSheetSelectedIdx);
+  });
+  if (cheatSheetSelectedIdx >= 0 && items[cheatSheetSelectedIdx]) {
+    items[cheatSheetSelectedIdx].scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function applyCheatSheetPrompt(el) {
+  const inp = document.getElementById('chat-input');
+  inp.value = el.textContent;
+  document.getElementById('cheat-sheet').classList.remove('open');
+  cheatSheetSelectedIdx = -1;
+  inp.focus();
+}
+
+// ─── CHAT INPUT KEYBOARD HANDLER ────────────────────────────
+function handleChatInputKey(e) {
+  const cs = document.getElementById('cheat-sheet');
+  const csOpen = cs.classList.contains('open');
+
+  if (csOpen) {
+    const items = _getCheatSheetItems();
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      cheatSheetSelectedIdx = Math.min(cheatSheetSelectedIdx + 1, items.length - 1);
+      _updateCheatSheetSelection(items);
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      cheatSheetSelectedIdx = Math.max(cheatSheetSelectedIdx - 1, 0);
+      _updateCheatSheetSelection(items);
+      return;
+    }
+    if (e.key === 'Enter') {
+      if (cheatSheetSelectedIdx >= 0 && items[cheatSheetSelectedIdx]) {
+        e.preventDefault();
+        applyCheatSheetPrompt(items[cheatSheetSelectedIdx]);
+        return;
+      }
+      cs.classList.remove('open');
+      cheatSheetSelectedIdx = -1;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      cs.classList.remove('open');
+      cheatSheetSelectedIdx = -1;
+      return;
+    }
+  }
+
+  if (e.key === 'Enter') sendChat();
+}
+
+async function sendChat() {
+  const inp   = document.getElementById('chat-input');
+  const send  = document.getElementById('chat-send');
+  const msg   = inp.value.trim();
+  if (!msg) return;
+  inp.value = '';
+  send.disabled = true;
+
+  const cs = document.getElementById('cheat-sheet');
+  cs.classList.remove('open');
+  cheatSheetSelectedIdx = -1;
+
+  appendMsg('user', msg);
+  const aiEl = appendMsg('ai', '');
+  aiEl.classList.add('streaming');
+  const c = document.getElementById('chat-messages');
+
+  const historySnapshot = chatHistory.slice();
+
+  try {
+    const isEventMode = document.getElementById('sel-chat-mode').value === 'event';
+    const evtId = isEventMode && selectedEventId ? selectedEventId : null;
+
+    const resp = await fetch('/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message: msg, event_id: evtId, history: historySnapshot}),
+    });
+
+    if (!resp.ok) {
+      aiEl.textContent = '⚠️ Chat error: HTTP ' + resp.status;
+      return;
+    }
+
+    const reader  = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+
+    outer: while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+
+      buf += decoder.decode(value, {stream: true}).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+      const parts = buf.split('\n\n');
+      buf = parts.pop();
+
+      for (const part of parts) {
+        let evtType = '';
+        const dataLines = [];
+        for (const line of part.split('\n')) {
+          if (line.startsWith('event: '))      evtType = line.slice(7).trim();
+          else if (line.startsWith('data: '))  dataLines.push(line.slice(6));
+        }
+        const evtData = dataLines.join('');
+        if (evtType === 'done')  { break outer; }
+        if (evtType === 'error') { aiEl.textContent += '\n⚠️ ' + evtData; break outer; }
+        if (evtData.trim())      { aiEl.textContent += evtData; c.scrollTop = c.scrollHeight; }
+      }
+    }
+
+    if (!aiEl.textContent.trim()) aiEl.textContent = '(No response received)';
+
+    chatHistory.push({role: 'user',  text: msg});
+    chatHistory.push({role: 'model', text: aiEl.textContent.trim()});
+    if (chatHistory.length > 6) chatHistory = chatHistory.slice(-6);
+
+  } catch(e) {
+    aiEl.textContent = '⚠️ Chat service unavailable.';
+  } finally {
+    aiEl.classList.remove('streaming');
+    send.disabled = false;
+  }
+}
+
+function appendMsg(role, text, extra) {
+  const el = document.createElement('div');
+  el.className = 'msg ' + role + (extra ? ' ' + extra : '');
+  el.textContent = text;
+  const c = document.getElementById('chat-messages');
+  c.appendChild(el); c.scrollTop = c.scrollHeight;
+  return el;
+}
+
+// ─── CONTEXT MENU ───────────────────────────────────────────
+function showCtxMenu(e, id) {
+  ctxEventId = id;
+  const m = document.getElementById('ctx-menu');
+  m.style.display = 'block';
+  m.style.left = Math.min(e.clientX, window.innerWidth  - 200) + 'px';
+  m.style.top  = Math.min(e.clientY, window.innerHeight - 100) + 'px';
+}
+function hideCtxMenu() { document.getElementById('ctx-menu').style.display = 'none'; }
+function ctxOpen3D() {
+  if (ctxEventId) window.open(`${plotlyUrl}/render/3d/${ctxEventId}?cb=${Date.now()}`, '_blank');
+  hideCtxMenu();
+}
+function ctxAskAI() {
+  if (ctxEventId) {
+    selectEvent(ctxEventId);
+    openChat();
+    document.getElementById('chat-input').value = 'Tell me about event ' + ctxEventId;
+  }
+  hideCtxMenu();
+}
+document.addEventListener('click',   hideCtxMenu);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCtxMenu(); });
+
+// ─── CHAT DRAWER — SCROLL ISOLATION ─────────────────────────
+(function initChatScrollIsolation() {
+  const drawer = document.getElementById('chat-drawer');
+  drawer.addEventListener('wheel', function(e) {
+    e.stopPropagation();
+  }, { passive: true });
+})();
+
+// ─── CHAT DRAG ──────────────────────────────────────────────
+(function initChatDrag() {
+  const drawer = document.getElementById('chat-drawer');
+  const header = drawer.querySelector('.chat-drawer-header');
+  let dragging = false, ox = 0, oy = 0;
+  header.addEventListener('mousedown', e => {
+    if (e.target.closest('button') || e.target.closest('select')) return;
+    dragging = true;
+    const r = drawer.getBoundingClientRect();
+    ox = e.clientX - r.left; oy = e.clientY - r.top;
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const x = Math.max(0, Math.min(e.clientX - ox, window.innerWidth  - drawer.offsetWidth));
+    const y = Math.max(0, Math.min(e.clientY - oy, window.innerHeight - drawer.offsetHeight));
+    drawer.style.left = x + 'px'; drawer.style.top = y + 'px'; drawer.style.right = 'auto';
+  });
+  document.addEventListener('mouseup', () => { dragging = false; });
+})();
+
+// ─── 3D PANEL RESIZE ────────────────────────────────────────
+(function initPanelResize() {
+  const bar   = document.getElementById('viz-resize-bar');
+  const body  = document.getElementById('viz-panel-body');
+  const frame = document.getElementById('viz-frame');
+  if (!bar || !body) return;
+  let dragging = false, startY = 0, startH = 0;
+  bar.addEventListener('mousedown', e => {
+    dragging = true; startY = e.clientY; startH = body.offsetHeight;
+    frame.style.pointerEvents = 'none';
+    document.body.style.cursor = 'ns-resize';
+    document.body.style.userSelect = 'none';
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    const newH = Math.max(150, Math.min(startH + (e.clientY - startY), window.innerHeight * 0.9));
+    body.style.height = newH + 'px';
+  });
+  document.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    frame.style.pointerEvents = '';
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+  });
+})();
+
+// ─── START ──────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>

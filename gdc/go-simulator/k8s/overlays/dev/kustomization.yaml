@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+- ../../base
+images:
+- name: us-central1-docker.pkg.dev/ceraweek-03363036-project-3/gdc-das/go-simulator
+  newTag: bf99d0a

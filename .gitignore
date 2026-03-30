@@ -1,0 +1,57 @@
+# macOS system files
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Icon must end with two \r
+Icon
+
+# Thumbnails
+._*
+
+# Files that might appear on external disk volumes
+.Spotlight-V100
+.Trashes
+
+# macOS directory service files
+.AppleDB
+.AppleDesktop
+Network Trash Folder
+Temporary Items
+.apdisk
+
+# PyCache
+__pycache__*
+
+# Logs
+*.log
+temp_output/
+
+# Go compiled binaries
+go-analyzer/go_analyzer
+
+# SA key files - never commit
+key.json
+auth/*.json
+*.key.json
+
+# Terraform - sensitive vars, state files, and plan files - NEVER commit
+terraform/terraform.tfvars
+terraform/terraform.tfvars.local
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tf.plan
+
+# Injected TLS certs, private keys and tokens written by inject-terraform-ips.sh
+# These are routed through ~/gdc-keys/ and must NEVER appear in the repo
+*.crt
+*.pem
+*.key
+mqtt-token.txt
+.tmp/
+
+# Local Debug & Test Outputs
+*.dlog
+current_assessments.json

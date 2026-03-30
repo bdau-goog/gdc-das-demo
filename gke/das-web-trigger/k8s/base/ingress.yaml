@@ -1,0 +1,32 @@
+# Nginx Ingress for das-web-trigger — Basic Auth protected
+# Shares the same Nginx Ingress Controller and ui-basic-auth secret as das-web-ui and plotly-visualizer.
+#
+# Host is injected by scripts/inject-terraform-ips.sh from Terraform var das_web_trigger_hostname.
+# Default: das-ui.bdau.io — override in terraform.tfvars (das_web_trigger_hostname = "...").
+# Point DNS A record: <das_web_trigger_hostname> → ui_ingress_ip (terraform output -raw ui_ingress_ip)
+#
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: das-web-trigger
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+    nginx.ingress.kubernetes.io/auth-type: basic
+    nginx.ingress.kubernetes.io/auth-secret: ui-basic-auth
+    nginx.ingress.kubernetes.io/auth-realm: "Authentication Required - GDC DAS Demo"
+    # Disable HSTS — this service runs HTTP-only. Without this, Nginx adds a
+    # Strict-Transport-Security header on any HTTPS hit (e.g. the fake cert),
+    # causing Chrome to permanently force HTTPS and refuse HTTP connections.
+    nginx.ingress.kubernetes.io/hsts: "false"
+spec:
+  rules:
+  - host: das-ui.bdau.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: das-web-trigger-svc
+            port:
+              number: 80

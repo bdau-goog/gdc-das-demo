@@ -1,0 +1,6 @@
+fastapi==0.109.2
+uvicorn==0.27.1
+psycopg2-binary==2.9.9
+google-cloud-aiplatform==1.76.0
+sse-starlette==2.1.3
+PyYAML==6.0.1
